@@ -40,6 +40,13 @@
   .crumb:hover { color:#095a6c; }
   .cal-dot { width:12px; height:12px; border-radius:4px; flex:none; }
   [hidden] { display:none !important; }
+  /* Event card action buttons: one column, all the same width */
+  .ev-actions { display:flex; flex-direction:column; gap:10px; width:200px; flex:none; }
+  .ev-actions > button { width:100%; justify-content:center; text-align:center; font-size:13px !important; padding:9px 14px !important; }
+  .ev-actions .cal-pick { width:100%; }
+  /* Edit event pop-up sections */
+  .ee-sec { border:1px solid #e2eaea; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:14px; background:#fff; }
+  .ee-ro { background:#f7fafa; border-color:#e9eeee; }
   /* Dashboard cards (index.html without ?cal) */
   .cal-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:18px; margin-bottom:36px; }
   .cal { position:relative; display:flex; flex-direction:column; gap:16px; background:#fff; border:1px solid #e2eaea; border-top:5px solid var(--c); border-radius:16px; padding:20px 22px; text-decoration:none; color:#1e2a2c; min-height:236px; transition:transform .12s ease, box-shadow .12s ease; }
@@ -67,6 +74,7 @@
     #search { width:100% !important; }
     .card > div { min-width:0 !important; }
     .card > div[style*="align-items:flex-end"] { align-items:stretch !important; width:100%; }
+    .ev-actions { width:100%; }
     .row { grid-template-columns:1fr 1fr; }
     .backdrop { padding:10px; }
     .modal { max-height:94vh; }
@@ -298,8 +306,11 @@ const fmtDate = iso => validISO(iso) ? new Date(iso + 'T12:00:00').toLocaleDateS
 const monthLabel = iso => validISO(iso) ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month:'long', year:'numeric' }).toUpperCase() : 'DATE TBD';
 
 // Slots pill: "Track Users Count" (signed-up users) against "Event Users Limit".
+// Signed-up count: "Track Users Count", or the number of signed-up emails if that is higher
+// (the count field can lag behind or be empty while emails are already linked).
+const signedCount = e => Math.max(Number(e.usersCount) || 0, (e.signedEmails || []).length);
 function slotsPill(e) {
-  const count = Number(e.usersCount) || 0, limit = Number(e.limit) || 0;
+  const count = signedCount(e), limit = Number(e.limit) || 0;
   const signed = count + ' signed up';
   if (!limit) return { full: false, text: count ? signed + ' · no user limit' : 'No user limit set' };
   if (count >= limit) return { full: true, text: 'User limit reached · ' + signed };
@@ -375,7 +386,7 @@ function render() {
           </div>
         </div>`));
 
-      const actions = el('<div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;min-width:200px"></div>');
+      const actions = el('<div class="ev-actions"></div>');
       if (UNTYPED) {
         const pick = el('<label class="cal-pick"><span class="lbl">Calendar type</span><select><option value="">Choose calendar…</option>' +
           SPLAT_CALENDARS.map(c => '<option value="' + esc(c.value) + '">' + esc(c.value) + '</option>').join('') + '</select></label>');
@@ -1169,19 +1180,31 @@ async function openEditEvent(e) {
     if (state.editEvent) renderEditEvent();
   }
 }
+// Section header used in the Edit event pop-up: icon, title, one-line hint, optional tag on the right.
+const ICON_STATUS = '<path d="M4 21V4h11l-1.5 4L15 12H4"/>';
+const ICON_LIMIT = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 8v6M14 11h6"/>';
+const ICON_USERS = '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>';
+function secHead(icon, title, hint, right) {
+  return `<div style="display:flex;align-items:flex-start;gap:10px">
+    <div style="width:30px;height:30px;border-radius:9px;background:#e4f4f7;color:#0d7186;display:flex;align-items:center;justify-content:center;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></div>
+    <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700">${esc(title)}</div><div style="font-size:12px;color:#6b7c7e;margin-top:2px">${esc(hint)}</div></div>
+    ${right || ''}
+  </div>`;
+}
 function closeEditEvent() { state.editEvent = null; document.getElementById('modal-mount').innerHTML = ''; }
 function renderEditEvent() {
   const m = state.editEvent;
   if (!m) return;
-  const e = m.e, signed = Number(e.usersCount) || 0;
+  const e = m.e;
   const emails = e.signedEmails || [];
+  const signed = signedCount(e);
   const startStatus = e.status || 'Active', startLimit = Number(e.limit) || 0;
   const statuses = EVENT_STATUSES ? [...new Set([startStatus, ...EVENT_STATUSES])] : null;
   const isActive = s => String(s).toLowerCase() === 'active';
   const changes = [];
   if (m.status !== startStatus) changes.push('Status → ' + m.status);
   if (m.limit !== startLimit) changes.push('Limit → ' + (m.limit || 'none'));
-  const preview = slotsPill({ usersCount: signed, limit: m.limit });
+  const preview = slotsPill({ usersCount: signed, signedEmails: emails, limit: m.limit });
   const c = calendarOf(e.calendarType);
   const statusCards = statuses
     ? statuses.map(s => {
@@ -1201,16 +1224,15 @@ function renderEditEvent() {
       <div style="font-size:17px;font-weight:600;line-height:1.35">${esc(e.title)}</div>
       <div style="font-size:13px;color:#6b7c7e;margin-top:4px">${esc(fmtDate(e.date))} · ${esc(c ? c.calendar : 'No calendar type')}</div>
     </div>
-    <div style="padding:20px 26px;display:flex;flex-direction:column;gap:20px">
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
-          <div class="lbl">Status</div>
-          <div style="font-size:12px;color:#6b7c7e">Options from the Airtable “Status” field</div>
-        </div>
+    <div style="padding:20px 26px;display:flex;flex-direction:column;gap:14px">
+      <section class="ee-sec">
+        ${secHead(ICON_STATUS, 'Status', 'Options come from the Airtable “Status” field.')}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">${statusCards}</div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <div class="lbl">User limit</div>
+        ${!isActive(m.status) ? '<div style="background:#fff8ef;border:1px solid #f1dcc2;border-radius:10px;padding:10px 12px;font-size:13px;color:#7a4a1c;line-height:1.5">After saving, this event leaves the portal lists, because the portal shows Active events only. Staff invites already sent stay on their calendars.</div>' : ''}
+      </section>
+
+      <section class="ee-sec">
+        ${secHead(ICON_LIMIT, 'User limit', signed + ' signed up so far. The limit can’t go below that.')}
         <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
           <div style="display:flex;align-items:center;border:1.5px solid #dde5e6;border-radius:10px;overflow:hidden;opacity:${m.limit ? 1 : 0.45}">
             <button type="button" data-lim="-1" aria-label="Lower the limit" style="cursor:pointer;width:44px;height:42px;border:none;background:#f4f7f7;color:#0d7186;font-size:18px;font-weight:700">−</button>
@@ -1219,27 +1241,23 @@ function renderEditEvent() {
           </div>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#3b4b4d;cursor:pointer"><input data-nolimit type="checkbox" ${m.limit ? '' : 'checked'} style="width:18px;height:18px;accent-color:#0d7d94">No limit</label>
         </div>
-        <div style="font-size:12px;color:#6b7c7e">${signed} signed up so far (Track Users Count). The limit can't go below that.</div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <div class="lbl">Signed up · ${emails.length}</div>
-          ${emails.length ? '<button type="button" id="ee-copy" class="btn-ghost" style="font-size:12px;padding:6px 12px">Copy all emails</button>' : ''}
-        </div>
-        ${emails.length
-          ? '<div style="border:1px solid #e9f0f0;border-radius:10px;max-height:168px;overflow:auto">' + emails.map((em, i) =>
-              '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13px;' + (i ? 'border-top:1px solid #eef3f3' : '') + '"><span style="font-size:12px;color:#6b7c7e;font-variant-numeric:tabular-nums;width:20px">' + (i + 1) + '</span><a href="mailto:' + esc(em) + '" style="color:#0d7186;text-decoration:none;word-break:break-all">' + esc(em) + '</a></div>').join('') + '</div>'
-          : '<div style="font-size:13px;color:#6b7c7e">Nobody has signed up yet.</div>'}
-      </div>
-      <div style="background:#f7fafa;border:1px solid #eef3f3;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
-        <div class="lbl">Card preview</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px dashed #e2eaea">
+          <span style="font-size:12px;color:#6b7c7e">On the event card:</span>
           <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:${isActive(m.status) ? '#e4f7ec' : '#eef1f1'};color:${isActive(m.status) ? '#2f7a52' : '#4d6265'}">${esc(m.status)}</div>
           <div class="pill" style="${preview.full ? 'color:#9a3b2c;background:#fbeae6' : 'color:#0d7186;background:#e4f4f7'}">${esc(preview.text)}</div>
         </div>
-      </div>
-      ${!isActive(m.status) ? '<div style="background:#fff8ef;border:1px solid #f1dcc2;border-radius:10px;padding:12px 14px;font-size:13px;color:#7a4a1c;line-height:1.5">After saving, this event leaves the portal lists, because the portal shows Active events only. Staff invites already sent stay on their calendars.</div>' : ''}
+      </section>
+
       ${m.err ? '<div style="font-size:13px;color:#a05252;line-height:1.5">' + esc(m.err) + '</div>' : ''}
+
+      <section class="ee-sec ee-ro">
+        ${secHead(ICON_USERS, 'Signed-up users · ' + emails.length, 'From “Email (from Events Survey)” in Airtable.', '<span style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#5f7275;background:#e7eded;padding:3px 8px;border-radius:4px">Read only</span>')}
+        ${emails.length
+          ? '<div style="background:#fff;border:1px solid #e2eaea;border-radius:10px;max-height:176px;overflow:auto">' + emails.map((em, i) =>
+              '<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;' + (i ? 'border-top:1px solid #eef3f3' : '') + '"><span style="font-size:12px;color:#6b7c7e;font-variant-numeric:tabular-nums;width:20px">' + (i + 1) + '</span><a href="mailto:' + esc(em) + '" style="color:#0d7186;text-decoration:none;word-break:break-all">' + esc(em) + '</a></div>').join('') + '</div>' +
+            '<div><button type="button" id="ee-copy" class="btn-ghost" style="font-size:12px;padding:7px 12px">Copy all emails</button></div>'
+          : '<div style="font-size:13px;color:#6b7c7e">Nobody has signed up yet.</div>'}
+      </section>
     </div>
     <div style="padding:16px 26px 22px;border-top:1px solid #eef3f3;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
       <div style="font-size:13px;color:#6b7c7e">${changes.length ? esc(changes.join(' · ')) : 'No changes yet'}</div>
