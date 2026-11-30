@@ -74,6 +74,10 @@ function isoDate(rec) {
   return iso ? iso[0] : '';
 }
 
+// Events field shown in the event brief box, sent in the invite, and saved back on edit.
+// Read and write use the same field. AIRTABLE_BRIEF_FIELD in Netlify overrides it.
+const BRIEF_FIELD = process.env.AIRTABLE_BRIEF_FIELD || 'Summarized Text';
+
 // Every Category is shown for now (Task and empty included).
 // To limit it again, set SHOW_ALL_CATEGORIES to false: then only ALLOWED_CATEGORIES show.
 const SHOW_ALL_CATEGORIES = true;
@@ -110,7 +114,7 @@ async function getEvents() {
       address: f(r, 'School Address (f)') || '',
       subway: f(r, 'Nearest Subway (f)') || '',
       status: f(r, 'Status') || '',
-      brief: f(r, 'Task Description Summary') || '',
+      brief: f(r, BRIEF_FIELD) || '',
       guideUrl: String(f(r, 'Glance') || '').trim(),
       type: '',
       calendarType: calOf.get(r.id) || '',
@@ -277,7 +281,7 @@ async function updateEventCalendar(payload) {
 async function updateEventBrief(payload) {
   const { eventId, brief } = payload;
   if (!eventId) throw Object.assign(new Error('eventId is required'), { status: 400 });
-  const field = process.env.AIRTABLE_BRIEF_FIELD || 'Task Description Summary';
+  const field = BRIEF_FIELD;
   try {
     const res = await at(api(T_EVENTS) + '/' + eventId, {
       method: 'PATCH',
