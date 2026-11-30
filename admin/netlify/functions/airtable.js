@@ -116,7 +116,9 @@ async function getEvents() {
       calendarType: calOf.get(r.id) || '',
       slots: Number(f(r, 'Available Slots')) || 0,
       limit: Number(f(r, 'Event Users Limit')) || 0,
-      signed: Number(f(r, 'SIGNED')) || 0
+      signed: Number(f(r, 'SIGNED')) || 0,
+      // Signed-up users; the slots pill compares it with "Event Users Limit".
+      usersCount: Number(f(r, 'Track Users Count')) || 0
     }))
     // Events with no date yet are kept (they show under "No date yet"); dated ones from yesterday on.
     .filter(e => !e.date || new Date(e.date + 'T12:00:00') >= cutoff)
