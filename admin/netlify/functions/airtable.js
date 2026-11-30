@@ -260,6 +260,48 @@ async function staffIdByEmail(email) {
   return page.records[0] ? page.records[0].id : null;
 }
 
+// Status options for the "Edit event" pop-up, read from the Events "Status" field.
+// Needs the token's schema.bases:read scope; otherwise falls back to values used on records.
+async function getEventStatuses() {
+  try {
+    const meta = await at('https://api.airtable.com/v0/meta/bases/' + BASE + '/tables');
+    const t = (meta.tables || []).find(x => x.id === T_EVENTS || x.name === T_EVENTS);
+    const fld = t && t.fields.find(x => x.name === 'Status');
+    const choices = fld && fld.options && fld.options.choices;
+    if (choices && choices.length) return { statuses: choices.map(c => c.name), source: 'schema' };
+  } catch (e) { /* fall through */ }
+  const recs = await listAll(T_EVENTS, 'pageSize=100&fields%5B%5D=Status');
+  const set = new Set(['Active', 'Inactive']);
+  recs.forEach(r => { const v = flat(r.fields['Status']); if (v) set.add(v); });
+  return { statuses: [...set], source: 'records' };
+}
+
+// Save Status and/or "Event Users Limit" from the "Edit event" pop-up.
+// limit: a whole number, or null / 0 for no limit.
+async function updateEventSettings(payload) {
+  const { eventId, status, limit } = payload;
+  if (!eventId) throw Object.assign(new Error('eventId is required'), { status: 400 });
+  const fields = {};
+  if (status !== undefined) {
+    if (!String(status).trim()) throw Object.assign(new Error('status cannot be empty'), { status: 400 });
+    fields['Status'] = String(status);
+  }
+  if (limit !== undefined) {
+    const n = limit === null || limit === '' ? 0 : Number(limit);
+    if (!Number.isInteger(n) || n < 0) throw Object.assign(new Error('limit must be a whole number'), { status: 400 });
+    fields['Event Users Limit'] = n || null;
+  }
+  if (!Object.keys(fields).length) return { ok: true };
+  try {
+    const res = await at(api(T_EVENTS) + '/' + eventId, { method: 'PATCH', body: JSON.stringify({ fields, typecast: true }) });
+    return { ok: true, status: flat(res.fields['Status']), limit: Number(flat(res.fields['Event Users Limit'])) || 0 };
+  } catch (e) {
+    if (e.status === 422 && 'Event Users Limit' in fields)
+      throw Object.assign(new Error('Airtable refused the change. If "Event Users Limit" is a formula or lookup field, it cannot be edited from the portal. (' + e.message + ')'), { status: 422 });
+    throw e;
+  }
+}
+
 // Set an event's "Calendar Type" (from the dashboard's "Not on a calendar yet" list).
 // Works whether the field is a link to a Calendar Types table (names + typecast) or a single select.
 async function updateEventCalendar(payload) {
@@ -578,6 +620,10 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers, body: JSON.stringify(await getStaffPositions()) };
     if (event.httpMethod === 'POST' && resource === 'staff')
       return { statusCode: 200, headers, body: JSON.stringify({ staff: await createStaffMember(JSON.parse(event.body || '{}')) }) };
+    if (event.httpMethod === 'GET' && resource === 'event-statuses')
+      return { statusCode: 200, headers, body: JSON.stringify(await getEventStatuses()) };
+    if (event.httpMethod === 'PATCH' && resource === 'event-settings')
+      return { statusCode: 200, headers, body: JSON.stringify(await updateEventSettings(JSON.parse(event.body || '{}'))) };
     if (event.httpMethod === 'PATCH' && resource === 'event-calendar')
       return { statusCode: 200, headers, body: JSON.stringify(await updateEventCalendar(JSON.parse(event.body || '{}'))) };
     if (event.httpMethod === 'PATCH')
