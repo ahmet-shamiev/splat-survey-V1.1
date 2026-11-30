@@ -74,8 +74,12 @@ function isoDate(rec) {
   return iso ? iso[0] : '';
 }
 
+// Every Category is shown for now (Task and empty included).
+// To limit it again, set SHOW_ALL_CATEGORIES to false: then only ALLOWED_CATEGORIES show.
+const SHOW_ALL_CATEGORIES = true;
 const ALLOWED_CATEGORIES = ['event', 'residencies', 'one-day events (pop-ups)'];
 function categoryAllowed(r) {
+  if (SHOW_ALL_CATEGORIES) return true;
   const v = r.fields && r.fields['Category'];
   const list = (Array.isArray(v) ? v : [v]).map(x => String((x && x.name) || x || '').trim().toLowerCase());
   return list.some(c => ALLOWED_CATEGORIES.includes(c));
@@ -114,8 +118,9 @@ async function getEvents() {
       limit: Number(f(r, 'Event Users Limit')) || 0,
       signed: Number(f(r, 'SIGNED')) || 0
     }))
-    .filter(e => e.date && new Date(e.date + 'T12:00:00') >= cutoff)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    // Events with no date yet are kept (they show under "No date yet"); dated ones from yesterday on.
+    .filter(e => !e.date || new Date(e.date + 'T12:00:00') >= cutoff)
+    .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
 }
 
 async function getStaff() {
