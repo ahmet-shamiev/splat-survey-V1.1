@@ -122,7 +122,10 @@ async function getEvents() {
       limit: Number(f(r, 'Event Users Limit')) || 0,
       signed: Number(f(r, 'SIGNED')) || 0,
       // Signed-up users; the slots pill compares it with "Event Users Limit".
-      usersCount: Number(f(r, 'Track Users Count')) || 0
+      usersCount: Number(f(r, 'Track Users Count')) || 0,
+      // Emails of people who signed up (lookup from the Events Survey table).
+      signedEmails: [...new Set([].concat(r.fields['Email (from Events Survey)'] || [])
+        .map(v => flat(v).trim()).filter(Boolean))]
     }))
     // Events with no date yet are kept (they show under "No date yet"); dated ones from yesterday on.
     .filter(e => !e.date || new Date(e.date + 'T12:00:00') >= cutoff)
