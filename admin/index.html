@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SplatLab Admin — Events &amp; staffing</title>
+<title>SplatLab Admin — Calendars</title>
 <script src="auth-guard.js"></script>
+<script src="calendars.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -35,6 +36,41 @@
   .navlink:hover { color:#fff; background:rgba(255,255,255,0.12); }
   .navlink.on { color:#fff; background:rgba(255,255,255,0.2); }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#10343b; color:#fff; padding:14px 20px; border-radius:12px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
+  .crumb { font-size:13px; font-weight:600; color:#0d7186; text-decoration:none; display:inline-flex; align-items:center; gap:6px; margin-bottom:10px; }
+  .crumb:hover { color:#095a6c; }
+  .cal-dot { width:12px; height:12px; border-radius:4px; flex:none; }
+  [hidden] { display:none !important; }
+  /* Dashboard cards (index.html without ?cal) */
+  .cal-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:18px; margin-bottom:36px; }
+  .cal { position:relative; display:flex; flex-direction:column; gap:16px; background:#fff; border:1px solid #e2eaea; border-top:5px solid var(--c); border-radius:16px; padding:20px 22px; text-decoration:none; color:#1e2a2c; min-height:236px; transition:transform .12s ease, box-shadow .12s ease; }
+  .cal:hover { transform:translateY(-2px); box-shadow:0 14px 34px rgba(16,38,42,0.12); color:#1e2a2c; }
+  .cal-head { display:flex; align-items:center; gap:12px; }
+  .cal-ico { width:42px; height:42px; border-radius:12px; background:var(--t); color:var(--c); display:flex; align-items:center; justify-content:center; flex:none; }
+  .cal-name { font-size:19px; font-weight:700; letter-spacing:-0.01em; }
+  .cal-desc { font-size:13px; color:#5f7275; margin-top:2px; line-height:1.4; }
+  .cal-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .cal-stat { background:#f7fafa; border:1px solid #eef3f3; border-radius:10px; padding:10px 12px; }
+  .cal-stat b { display:block; font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .cal-stat span { font-size:12px; color:#5f7275; }
+  .cal-stat.warn b { color:#a04f12; }
+  .cal-foot { margin-top:auto; display:flex; justify-content:space-between; gap:10px; font-size:13px; color:#5f7275; }
+  .cal-go { font-weight:700; color:var(--c); white-space:nowrap; }
+  .cal-pick { display:flex; flex-direction:column; gap:5px; width:220px; }
+  .cal-pick select { padding:9px 10px; font-size:13px; border:1.5px solid #e2a35c; background:#fff8ef; border-radius:10px; color:#1e2a2c; font-family:inherit; }
+  @media (prefers-reduced-motion: reduce) { .cal { transition:none; } .cal:hover { transform:none; } }
+  @media (max-width: 760px) {
+    #list div[style*="grid-template-columns:150px"] { grid-template-columns:1fr auto !important; gap:6px 12px !important; padding:12px 16px !important; }
+    #list div[style*="grid-template-columns:150px"] > div:last-child { grid-column:1 / -1; justify-content:flex-start !important; }
+    .topbar { flex-wrap:wrap; padding:12px 16px; position:static; }
+    .topbar nav { margin-left:0 !important; }
+    .wrap { padding:20px 16px 80px; }
+    #search { width:100% !important; }
+    .card > div { min-width:0 !important; }
+    .card > div[style*="align-items:flex-end"] { align-items:stretch !important; width:100%; }
+    .row { grid-template-columns:1fr 1fr; }
+    .backdrop { padding:10px; }
+    .modal { max-height:94vh; }
+  }
 </style>
 </head>
 <body>
@@ -43,7 +79,7 @@
     <div style="font-size:17px;font-weight:700;color:#fff;letter-spacing:-0.01em">SplatLab · Event Survey</div>
     <div style="font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.16);padding:3px 8px;border-radius:4px">Admin</div>
     <nav style="display:flex;gap:4px;margin-left:12px">
-      <a class="navlink on" href="index.html">Events &amp; staffing</a>
+      <a class="navlink on" href="index.html">Calendars</a>
       <a class="navlink" href="staff.html">Staff Members</a>
     </nav>
   </div>
@@ -58,16 +94,21 @@
 <div class="wrap">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px">
     <div>
-      <div style="font-size:24px;font-weight:700;letter-spacing:-0.02em">Events &amp; staffing</div>
+      <a class="crumb" id="crumb" href="index.html">← All calendars</a>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="page-dot" class="cal-dot" style="background:#0d7186" aria-hidden="true"></span>
+        <div id="page-title" style="font-size:24px;font-weight:700;letter-spacing:-0.02em">Events &amp; staffing</div>
+      </div>
       <div id="summary" style="font-size:13px;color:#6b7c7e;margin-top:4px">Loading…</div>
     </div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <input id="search" class="inp" style="width:280px" placeholder="Search school, type, staff or date…">
-      <button id="ops-export" class="btn-ghost" style="font-size:13px;padding:10px 14px">Export OPS hours</button>
-      <button id="new-office" class="btn" style="padding:11px 16px"><span style="font-size:16px;line-height:1">+</span>Office work</button>
+      <button id="ops-export" class="btn-ghost" style="font-size:13px;padding:10px 14px" hidden>Export OPS hours</button>
+      <button id="new-office" class="btn" style="padding:11px 16px" hidden><span style="font-size:16px;line-height:1">+</span>Office work</button>
       <button id="new-staff" class="btn" style="padding:11px 16px"><span style="font-size:16px;line-height:1">+</span>Staff member</button>
     </div>
   </div>
+  <div id="dash" hidden></div>
   <div id="list"></div>
 </div>
 
@@ -85,6 +126,100 @@ const state = {
 };
 const OFFICE_TITLE = 'Office work';
 const OFFICE_CAL = 'OPS Calendar';
+
+// ---------- Which view this page shows ----------
+// index.html               → dashboard: calendar cards + events with no Calendar Type
+// index.html?cal=<key>     → one calendar's events (keys in calendars.js)
+const PAGE_KEY = new URLSearchParams(location.search).get('cal') || '';
+const IS_DASH = !PAGE_KEY;
+const PAGE = (IS_DASH || PAGE_KEY === 'none')
+  ? { key: 'none', name: IS_DASH ? 'Calendars' : 'No calendar type', calendar: '', color: '#6b7c7e' }
+  : SPLAT_CALENDARS.find(c => c.key === PAGE_KEY);
+if (!PAGE) location.replace('index.html');
+const IS_OPS = !!PAGE && PAGE.key === 'ops';
+const UNTYPED = !!PAGE && PAGE.key === 'none';   // list shows events without a Calendar Type
+const inPage = e => UNTYPED ? !calendarOf(e.calendarType) : calendarOf(e.calendarType) === PAGE;
+let ALL_EVENTS = [];                             // every active event, for the dashboard counts
+if (PAGE) {
+  document.title = 'SplatLab Admin — ' + PAGE.name;
+  document.getElementById('page-title').textContent = IS_DASH ? 'Calendars' : UNTYPED ? 'Events without a calendar type' : PAGE.name + ' events';
+  document.getElementById('page-dot').style.background = PAGE.color;
+  document.getElementById('page-dot').hidden = IS_DASH;
+  document.getElementById('crumb').hidden = IS_DASH;
+  document.getElementById('ops-export').hidden = !IS_OPS;
+  document.getElementById('new-office').hidden = !IS_OPS;
+  document.getElementById('dash').hidden = !IS_DASH;
+}
+
+// ---------- Dashboard cards ----------
+const CAL_ICONS = {
+  'special-events': '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+  'after-school': '<path d="M4 19V8l8-4 8 4v11"/><path d="M9 19v-6h6v6"/><path d="M2 19h20"/>',
+  'sdw': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  'ops': '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>'
+};
+function renderDash() {
+  const mount = document.getElementById('dash');
+  const fmtDay = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const loading = state.loading || state.error;
+  const st = {};
+  SPLAT_CALENDARS.forEach(c => { st[c.key] = { events: 0, unstaffed: 0, next: '' }; });
+  ALL_EVENTS.forEach(e => {
+    const c = calendarOf(e.calendarType);
+    if (!c) return;
+    const s = st[c.key];
+    s.events++;
+    if (!(e.assignments || []).length) s.unstaffed++;
+    if (!s.next || e.date < s.next) s.next = e.date;
+  });
+  state.office.forEach(o => { if (o.date && (!st.ops.next || o.date < st.ops.next)) st.ops.next = o.date; });
+  const n = v => loading ? '–' : v;
+  const cards = SPLAT_CALENDARS.map(c => {
+    const s = st[c.key];
+    const a = c.key === 'ops' ? ['Office blocks', state.office.length, false] : ['Upcoming events', s.events, false];
+    const b = c.key === 'ops' ? ['OPS events', s.events, false] : ['Need staff', s.unstaffed, s.unstaffed > 0];
+    return `<a class="cal" href="index.html?cal=${c.key}" style="--c:${c.color};--t:${c.tint}">
+      <div class="cal-head">
+        <div class="cal-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAL_ICONS[c.key] || CAL_ICONS.sdw}</svg></div>
+        <div><div class="cal-name">${esc(c.name)}</div><div class="cal-desc">${esc(c.desc)}</div></div>
+      </div>
+      <div class="cal-stats">
+        <div class="cal-stat"><b>${n(a[1])}</b><span>${a[0]}</span></div>
+        <div class="cal-stat${b[2] && !loading ? ' warn' : ''}"><b>${n(b[1])}</b><span>${b[0]}</span></div>
+      </div>
+      <div class="cal-foot"><span>${loading ? 'Loading…' : s.next ? 'Next: ' + esc(fmtDay(s.next)) : 'Nothing scheduled'}</span><span class="cal-go">Open →</span></div>
+    </a>`;
+  }).join('');
+  const count = state.events.length;
+  mount.innerHTML = `<div class="cal-grid">${cards}</div>
+    <div style="margin-bottom:14px">
+      <div style="font-size:18px;font-weight:700;letter-spacing:-0.01em">Not on a calendar yet</div>
+      <div style="font-size:13px;color:#5f7275;margin-top:4px">${loading ? 'Loading…' : count ? count + ' active event' + (count > 1 ? 's have' : ' has') + ' no Calendar Type. Choose one to move the event to its calendar.' : 'Every active event has a calendar type.'}</div>
+    </div>`;
+}
+
+// Save an event's Calendar Type from the dashboard list.
+async function setEventCalendar(e, value, select) {
+  select.disabled = true;
+  try {
+    await getJSON(API + '?resource=event-calendar', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId: e.id, calendarType: value })
+    });
+    e.calendarType = value;
+    const all = ALL_EVENTS.find(x => x.id === e.id);
+    if (all) all.calendarType = value;
+    state.events = state.events.filter(x => x.id !== e.id);
+    const c = calendarOf(value);
+    toast('“' + e.title + '” moved to ' + (c ? c.name : value) + '.');
+    render();
+  } catch (err) {
+    select.disabled = false;
+    select.value = '';
+    toast('Could not save the calendar type: ' + err.message);
+    console.error('[event-calendar]', err);
+  }
+}
 const INVITED = new Set(); // assignment record ids invited during this session
 
 function parseTime(s) {
@@ -125,9 +260,10 @@ async function loadData(opts) {
     const [ev, st, of] = await Promise.all([
       getJSON(API + '?resource=events'),
       getJSON(API + '?resource=staff'),
-      getJSON(API + '?resource=office').catch(err => ({ error: err.message }))
+      (IS_OPS || IS_DASH) ? getJSON(API + '?resource=office').catch(err => ({ error: err.message })) : Promise.resolve({ office: [] })
     ]);
-    EVENTS = ev.events || [];
+    ALL_EVENTS = ev.events || [];
+    EVENTS = ALL_EVENTS.filter(inPage);
     STAFF = st.staff || [];
     state.officeError = of.error || null;
     if (of.error) console.error('[office]', of.error);
@@ -169,6 +305,7 @@ function toast(msg) {
 
 function render() {
   const root0 = document.getElementById('list');
+  if (IS_DASH) renderDash();
   if (state.loading || state.error) {
     document.getElementById('summary').textContent = state.error ? 'Could not load Airtable data' : 'Loading from Airtable…';
     root0.innerHTML = state.error
@@ -181,8 +318,14 @@ function render() {
   const q = state.query.trim().toLowerCase();
   const list = state.events.filter(e => !q || (e.title + ' ' + (e.type || '') + ' ' + e.address + ' ' + e.date).toLowerCase().includes(q));
 
-  document.getElementById('summary').textContent =
-    state.events.length + ' active events · ' + state.events.reduce((t, e) => t + e.assignments.length, 0) + ' staff assignments · ' + state.office.length + ' office blocks';
+  if (IS_DASH) {
+    const typed = ALL_EVENTS.filter(e => calendarOf(e.calendarType));
+    const need = typed.filter(e => !(e.assignments || []).length).length;
+    document.getElementById('summary').textContent = ALL_EVENTS.length + ' active events' + (need ? ' · ' + need + ' still need staff' : ' · all staffed');
+  } else {
+    document.getElementById('summary').textContent =
+      state.events.length + ' active events · ' + state.events.reduce((t, e) => t + e.assignments.length, 0) + ' staff assignments' + (IS_OPS ? ' · ' + state.office.length + ' office blocks' : '');
+  }
 
   const groups = [];
   list.forEach(e => {
@@ -193,8 +336,9 @@ function render() {
   });
 
   const root = document.getElementById('list');
-  root.innerHTML = groups.length ? '' : '<div style="background:#fff;border:1px dashed #d5e0e1;border-radius:12px;padding:56px 20px;text-align:center;color:#93a3a5;font-size:14px">No events match this search.</div>';
-  const officeSec = renderOfficeSection(q);
+  const emptyMsg = !state.events.length && UNTYPED ? 'Every active event has a calendar type.' : 'No events match this search.';
+  root.innerHTML = groups.length ? '' : '<div style="background:#fff;border:1px dashed #d5e0e1;border-radius:12px;padding:' + (IS_DASH ? '32px' : '56px') + ' 20px;text-align:center;color:#6b7c7e;font-size:14px">' + emptyMsg + '</div>';
+  const officeSec = IS_OPS ? renderOfficeSection(q) : null;
   if (officeSec) root.prepend(officeSec);
 
   groups.forEach(g => {
@@ -221,6 +365,13 @@ function render() {
         </div>`));
 
       const actions = el('<div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;min-width:200px"></div>');
+      if (UNTYPED) {
+        const pick = el('<label class="cal-pick"><span class="lbl">Calendar type</span><select><option value="">Choose calendar…</option>' +
+          SPLAT_CALENDARS.map(c => '<option value="' + esc(c.value) + '">' + esc(c.value) + '</option>').join('') + '</select></label>');
+        const sel = pick.querySelector('select');
+        sel.onchange = () => { if (sel.value) setEventCalendar(e, sel.value, sel); };
+        actions.appendChild(pick);
+      }
       const addBtn = el('<button class="btn"><span style="font-size:16px;line-height:1">+</span>' + (e.assignments.length ? 'Manage staff' : 'Add staff') + '</button>');
       addBtn.onclick = () => openModal(e.id);
       actions.appendChild(addBtn);
@@ -345,7 +496,9 @@ function normPos(v) {
   const t = String(Array.isArray(v) ? v[0] || '' : v || '').trim().toLowerCase();
   return POSITIONS.find(p => p.toLowerCase() === t) || '';
 }
-const newRow = () => ({ staffId: '', from: { h: 10, m: 0, ap: 'am' }, till: { h: 1, m: 0, ap: 'pm' }, cal: CAL_TYPES[0], pos: '' });
+// New staff rows start on this page's calendar when it is one of the invite calendars.
+const pageCal = () => (PAGE && CAL_TYPES.includes(PAGE.calendar)) ? PAGE.calendar : CAL_TYPES[0];
+const newRow = () => ({ staffId: '', from: { h: 10, m: 0, ap: 'am' }, till: { h: 1, m: 0, ap: 'pm' }, cal: pageCal(), pos: '' });
 const to24 = t => ((+t.h % 12) + (t.ap === 'pm' ? 12 : 0)) * 60 + (+t.m || 0);
 const span = r => Math.max(0, to24(r.till) - to24(r.from));
 const fmtTime = t => t.h + ':' + String(t.m).padStart(2, '0') + t.ap;
@@ -994,7 +1147,7 @@ document.getElementById('search').oninput = e => { state.query = e.target.value;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !state.modalId && !state.officeModal && !state.loading) loadData({ silent: true });
 });
-loadData();
+if (PAGE) loadData();
 </script>
 </body>
 </html>
