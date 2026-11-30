@@ -389,6 +389,9 @@ function render() {
       const briefBtn = el(`<button class="btn-ghost" style="font-size:12px;padding:7px 12px;display:inline-flex;align-items:center;gap:7px"><span style="display:inline-block;transition:transform .15s;transform:rotate(${e.open ? 90 : 0}deg);font-size:10px">▶</span>${e.open ? 'Hide brief' : 'Event brief'}${e.briefDirty ? ' · edited' : ''}</button>`);
       briefBtn.onclick = () => { e.open = !e.open; render(); };
       actions.appendChild(briefBtn);
+      const editBtn = el('<button class="btn-ghost" style="font-size:12px;padding:7px 12px">Edit event</button>');
+      editBtn.onclick = () => openEditEvent(e);
+      actions.appendChild(editBtn);
       card.appendChild(actions);
 
       if (e.open) {
@@ -1151,6 +1154,135 @@ function openOpsExport() {
 }
 document.getElementById('ops-export').onclick = openOpsExport;
 
+// ---------- Edit event: Status (options from Airtable) and user limit ----------
+let EVENT_STATUSES = null; // loaded once from the Events "Status" field
+const STATUS_HELP = {
+  active: 'Shown in the portal. Staff can be assigned.',
+  inactive: 'Hidden from the portal lists after saving.'
+};
+async function openEditEvent(e) {
+  state.editEvent = { e, status: e.status || 'Active', limit: Number(e.limit) || 0, busy: false, err: '' };
+  renderEditEvent();
+  if (!EVENT_STATUSES) {
+    try { EVENT_STATUSES = (await getJSON(API + '?resource=event-statuses')).statuses || []; }
+    catch (err) { EVENT_STATUSES = ['Active', 'Inactive']; console.error('[event-statuses]', err); }
+    if (state.editEvent) renderEditEvent();
+  }
+}
+function closeEditEvent() { state.editEvent = null; document.getElementById('modal-mount').innerHTML = ''; }
+function renderEditEvent() {
+  const m = state.editEvent;
+  if (!m) return;
+  const e = m.e, signed = Number(e.usersCount) || 0;
+  const startStatus = e.status || 'Active', startLimit = Number(e.limit) || 0;
+  const statuses = EVENT_STATUSES ? [...new Set([startStatus, ...EVENT_STATUSES])] : null;
+  const isActive = s => String(s).toLowerCase() === 'active';
+  const changes = [];
+  if (m.status !== startStatus) changes.push('Status → ' + m.status);
+  if (m.limit !== startLimit) changes.push('Limit → ' + (m.limit || 'none'));
+  const preview = slotsPill({ usersCount: signed, limit: m.limit });
+  const c = calendarOf(e.calendarType);
+  const statusCards = statuses
+    ? statuses.map(s => {
+        const on = s === m.status;
+        const help = STATUS_HELP[s.toLowerCase()] || 'Saved as this event’s status in Airtable.';
+        return `<button type="button" data-status="${esc(s)}" style="cursor:pointer;text-align:left;border:1.5px solid ${on ? '#0d7d94' : '#dde5e6'};background:${on ? '#f2fafb' : '#fff'};border-radius:12px;padding:12px 14px;font-family:inherit;color:#1e2a2c" aria-pressed="${on}">
+          <div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700"><span style="width:9px;height:9px;border-radius:50%;background:${isActive(s) ? '#2f8a52' : '#8a9a9c'}"></span>${esc(s)}</div>
+          <div style="font-size:12px;color:#5f7275;margin-top:4px;line-height:1.4">${esc(help)}</div>
+        </button>`;
+      }).join('')
+    : '<div style="font-size:13px;color:#6b7c7e">Loading status options…</div>';
+
+  const mount = document.getElementById('modal-mount');
+  mount.innerHTML = `<div class="backdrop"><div class="modal" style="max-width:600px">
+    <div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">
+      <div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">Edit event</div>
+      <div style="font-size:17px;font-weight:600;line-height:1.35">${esc(e.title)}</div>
+      <div style="font-size:13px;color:#6b7c7e;margin-top:4px">${esc(fmtDate(e.date))} · ${esc(c ? c.calendar : 'No calendar type')}</div>
+    </div>
+    <div style="padding:20px 26px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+          <div class="lbl">Status</div>
+          <div style="font-size:12px;color:#6b7c7e">Options from the Airtable “Status” field</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">${statusCards}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div class="lbl">User limit</div>
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;border:1.5px solid #dde5e6;border-radius:10px;overflow:hidden;opacity:${m.limit ? 1 : 0.45}">
+            <button type="button" data-lim="-1" aria-label="Lower the limit" style="cursor:pointer;width:44px;height:42px;border:none;background:#f4f7f7;color:#0d7186;font-size:18px;font-weight:700">−</button>
+            <input data-limit type="number" min="${signed}" step="1" aria-label="User limit" value="${m.limit || ''}" placeholder="–" style="width:64px;height:42px;border:none;text-align:center;font-size:16px;font-weight:700;font-family:'DM Mono',monospace;color:#1e2a2c;outline:none;-moz-appearance:textfield">
+            <button type="button" data-lim="1" aria-label="Raise the limit" style="cursor:pointer;width:44px;height:42px;border:none;background:#f4f7f7;color:#0d7186;font-size:18px;font-weight:700">+</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#3b4b4d;cursor:pointer"><input data-nolimit type="checkbox" ${m.limit ? '' : 'checked'} style="width:18px;height:18px;accent-color:#0d7d94">No limit</label>
+        </div>
+        <div style="font-size:12px;color:#6b7c7e">${signed} signed up so far (Track Users Count). The limit can't go below that.</div>
+      </div>
+      <div style="background:#f7fafa;border:1px solid #eef3f3;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+        <div class="lbl">Card preview</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:${isActive(m.status) ? '#e4f7ec' : '#eef1f1'};color:${isActive(m.status) ? '#2f7a52' : '#4d6265'}">${esc(m.status)}</div>
+          <div class="pill" style="${preview.full ? 'color:#9a3b2c;background:#fbeae6' : 'color:#0d7186;background:#e4f4f7'}">${esc(preview.text)}</div>
+        </div>
+      </div>
+      ${!isActive(m.status) ? '<div style="background:#fff8ef;border:1px solid #f1dcc2;border-radius:10px;padding:12px 14px;font-size:13px;color:#7a4a1c;line-height:1.5">After saving, this event leaves the portal lists, because the portal shows Active events only. Staff invites already sent stay on their calendars.</div>' : ''}
+      ${m.err ? '<div style="font-size:13px;color:#a05252;line-height:1.5">' + esc(m.err) + '</div>' : ''}
+    </div>
+    <div style="padding:16px 26px 22px;border-top:1px solid #eef3f3;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <div style="font-size:13px;color:#6b7c7e">${changes.length ? esc(changes.join(' · ')) : 'No changes yet'}</div>
+      <div style="display:flex;gap:10px">
+        <button id="ee-cancel" class="btn-ghost">Cancel</button>
+        <button id="ee-ok" class="btn" style="font-size:14px;padding:10px 20px;opacity:${changes.length && !m.busy ? 1 : 0.4}">${m.busy ? 'Saving…' : 'Save to Airtable'}</button>
+      </div>
+    </div>
+  </div></div>`;
+
+  mount.querySelectorAll('[data-status]').forEach(b => { b.onclick = () => { m.status = b.dataset.status; m.err = ''; renderEditEvent(); }; });
+  mount.querySelectorAll('[data-lim]').forEach(b => {
+    b.onclick = () => {
+      const step = +b.dataset.lim;
+      m.limit = step > 0 ? Math.max(signed, m.limit) + 1 : (m.limit ? Math.max(signed, m.limit - 1) : signed);
+      if (!m.limit) m.limit = Math.max(signed, 1);
+      m.err = ''; renderEditEvent();
+    };
+  });
+  const inp = mount.querySelector('[data-limit]');
+  inp.onchange = () => {
+    const v = Math.floor(Number(inp.value));
+    m.limit = !inp.value || !(v > 0) ? 0 : Math.max(signed, v);
+    m.err = ''; renderEditEvent();
+  };
+  mount.querySelector('[data-nolimit]').onchange = ev2 => { m.limit = ev2.target.checked ? 0 : Math.max(signed, startLimit || 1); renderEditEvent(); };
+  mount.querySelector('#ee-cancel').onclick = closeEditEvent;
+  mount.querySelector('.backdrop').onclick = ev2 => { if (ev2.target.classList.contains('backdrop')) closeEditEvent(); };
+  mount.querySelector('#ee-ok').onclick = async () => {
+    if (!changes.length || m.busy) return;
+    m.busy = true; m.err = ''; renderEditEvent();
+    const body = { eventId: e.id };
+    if (m.status !== startStatus) body.status = m.status;
+    if (m.limit !== startLimit) body.limit = m.limit || null;
+    try {
+      await getJSON(API + '?resource=event-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      e.status = m.status; e.limit = m.limit;
+      const all = ALL_EVENTS.find(x => x.id === e.id);
+      if (all) { all.status = m.status; all.limit = m.limit; }
+      if (!isActive(m.status)) {
+        state.events = state.events.filter(x => x.id !== e.id);
+        ALL_EVENTS = ALL_EVENTS.filter(x => x.id !== e.id);
+        toast('“' + e.title + '” set to ' + m.status + ' and removed from the list.');
+      } else toast('Saved to Airtable.');
+      closeEditEvent();
+      render();
+    } catch (err) {
+      m.busy = false; m.err = 'Could not save: ' + err.message;
+      renderEditEvent();
+      console.error('[event-settings]', err);
+    }
+  };
+}
+
 document.getElementById('new-staff').onclick = () => { if (!state.loading) openStaff(); };
 
 document.getElementById('new-office').onclick = () => { if (!state.loading) openOffice(null); };
@@ -1158,7 +1290,7 @@ document.getElementById('new-office').onclick = () => { if (!state.loading) open
 document.getElementById('search').oninput = e => { state.query = e.target.value; render(); };
 // Re-read Airtable whenever the tab comes back into focus, so the page mirrors the base.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !state.modalId && !state.officeModal && !state.loading) loadData({ silent: true });
+  if (document.visibilityState === 'visible' && !state.modalId && !state.officeModal && !state.editEvent && !state.loading) loadData({ silent: true });
 });
 if (PAGE) loadData();
 </script>
