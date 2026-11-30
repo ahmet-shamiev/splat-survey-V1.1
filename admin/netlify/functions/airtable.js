@@ -85,7 +85,14 @@ async function getEvents() {
   // Status = Active and date after yesterday. Date filtering happens below so the
   // formula stays valid whatever type the lookup field returns.
   const qs = 'filterByFormula=' + encodeURIComponent('{Status}="Active"') + '&pageSize=100';
-  const recs = await listAll(T_EVENTS, qs);
+  // Second read in string format, only for "Calendar Type", so a linked record or a
+  // select both come back as the calendar's name. If the field is missing, types stay ''.
+  const [recs, calRecs] = await Promise.all([
+    listAll(T_EVENTS, qs),
+    listAll(T_EVENTS, qs + '&cellFormat=string&timeZone=America%2FNew_York&userLocale=en-us&fields%5B%5D=' + encodeURIComponent('Calendar Type'))
+      .catch(err => { console.error('[events calendar type]', err.message); return []; })
+  ]);
+  const calOf = new Map(calRecs.map(r => [r.id, String(r.fields['Calendar Type'] || '').split(',')[0].trim()]));
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 1);
   cutoff.setHours(0, 0, 0, 0);
@@ -102,6 +109,7 @@ async function getEvents() {
       brief: f(r, 'Task Description Summary') || '',
       guideUrl: String(f(r, 'Glance') || '').trim(),
       type: '',
+      calendarType: calOf.get(r.id) || '',
       slots: Number(f(r, 'Available Slots')) || 0,
       limit: Number(f(r, 'Event Users Limit')) || 0,
       signed: Number(f(r, 'SIGNED')) || 0
@@ -239,6 +247,23 @@ async function staffIdByEmail(email) {
   const qs = 'filterByFormula=' + encodeURIComponent(`LOWER({Email})='${safe.toLowerCase()}'`) + '&maxRecords=1';
   const page = await at(api(T_STAFF_MEMBERS, qs));
   return page.records[0] ? page.records[0].id : null;
+}
+
+// Set an event's "Calendar Type" (from the dashboard's "Not on a calendar yet" list).
+// Works whether the field is a link to a Calendar Types table (names + typecast) or a single select.
+async function updateEventCalendar(payload) {
+  const { eventId, calendarType } = payload;
+  if (!eventId || !calendarType) throw Object.assign(new Error('eventId and calendarType are required'), { status: 400 });
+  const write = value => at(api(T_EVENTS) + '/' + eventId, {
+    method: 'PATCH',
+    body: JSON.stringify({ fields: { 'Calendar Type': value }, typecast: true })
+  });
+  try { await write([calendarType]); }
+  catch (e) {
+    if (e.status !== 422) throw e;
+    await write(calendarType); // single select / text field
+  }
+  return { ok: true, calendarType };
 }
 
 // Write an edited brief back onto the Events record.
@@ -542,6 +567,8 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers, body: JSON.stringify(await getStaffPositions()) };
     if (event.httpMethod === 'POST' && resource === 'staff')
       return { statusCode: 200, headers, body: JSON.stringify({ staff: await createStaffMember(JSON.parse(event.body || '{}')) }) };
+    if (event.httpMethod === 'PATCH' && resource === 'event-calendar')
+      return { statusCode: 200, headers, body: JSON.stringify(await updateEventCalendar(JSON.parse(event.body || '{}'))) };
     if (event.httpMethod === 'PATCH')
       return { statusCode: 200, headers, body: JSON.stringify(await updateEventBrief(JSON.parse(event.body || '{}'))) };
     if (event.httpMethod === 'POST')
