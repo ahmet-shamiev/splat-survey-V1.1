@@ -170,7 +170,7 @@ function renderDash() {
     const s = st[c.key];
     s.events++;
     if (!(e.assignments || []).length) s.unstaffed++;
-    if (!s.next || e.date < s.next) s.next = e.date;
+    if (e.date && (!s.next || e.date < s.next)) s.next = e.date;
   });
   state.office.forEach(o => { if (o.date && (!st.ops.next || o.date < st.ops.next)) st.ops.next = o.date; });
   const n = v => loading ? '–' : v;
@@ -292,8 +292,19 @@ async function loadData(opts) {
 
 const el = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
-const fmtDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' });
-const monthLabel = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month:'long', year:'numeric' }).toUpperCase();
+// Events without a usable date show "TBD" and group under "Date TBD".
+const validISO = iso => !!iso && !isNaN(new Date(iso + 'T12:00:00'));
+const fmtDate = iso => validISO(iso) ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' }) : 'TBD';
+const monthLabel = iso => validISO(iso) ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month:'long', year:'numeric' }).toUpperCase() : 'DATE TBD';
+
+// Slots pill: "Track Users Count" (signed-up users) against "Event Users Limit".
+function slotsPill(e) {
+  const count = Number(e.usersCount) || 0, limit = Number(e.limit) || 0;
+  const signed = count + ' signed up';
+  if (!limit) return { full: false, text: count ? signed + ' · no user limit' : 'No user limit set' };
+  if (count >= limit) return { full: true, text: 'User limit reached · ' + signed };
+  return { full: false, text: (limit - count) + ' of ' + limit + ' slots available' + (count ? ' · ' + signed : '') };
+}
 
 let toastTimer;
 function toast(msg) {
@@ -359,7 +370,7 @@ function render() {
           <div style="font-size:16px;font-weight:600;line-height:1.35;letter-spacing:-0.01em">${esc(e.title)}</div>
           <div style="font-size:13px;color:#6b7c7e;margin-top:4px">${esc(meta)}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-            <div class="pill" style="color:#0d7186;background:#e4f4f7">${e.slots > 0 ? e.slots + ' of ' + e.limit + ' slots available' : 'User limit reached'}${e.signed ? ' · ' + e.signed + ' signed up' : ''}</div>
+            <div class="pill" style="${slotsPill(e).full ? 'color:#9a3b2c;background:#fbeae6' : 'color:#0d7186;background:#e4f4f7'}">${slotsPill(e).text}</div>
             <div class="pill" style="background:${e.assignments.length ? '#eaf1ff' : '#fdf1e7'};color:${e.assignments.length ? '#2d5099' : '#9a6234'}">${e.assignments.length ? e.assignments.length + ' staff · ' + Math.floor(totalMin/60) + 'h ' + String(totalMin%60).padStart(2,'0') + 'm assigned' : 'No staff assigned'}</div>
           </div>
         </div>`));
@@ -698,6 +709,8 @@ async function confirmAssign() {
   const prev = ev.assignments;
   const d = diffRows(ev, state.rows);
   if (!d.updates && !d.invites) { closeModal(); toast('No changes.'); return; }
+  // Calendar invites need a day; stop before anything is saved.
+  if (!validISO(ev.date)) { toast('This event has no date yet. Add the date in Airtable first, then assign staff.'); return; }
 
   // Build the new assignment list; keep the row ↔ item link so diff kinds carry over.
   const item = new Map();
