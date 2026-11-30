@@ -1174,6 +1174,7 @@ function renderEditEvent() {
   const m = state.editEvent;
   if (!m) return;
   const e = m.e, signed = Number(e.usersCount) || 0;
+  const emails = e.signedEmails || [];
   const startStatus = e.status || 'Active', startLimit = Number(e.limit) || 0;
   const statuses = EVENT_STATUSES ? [...new Set([startStatus, ...EVENT_STATUSES])] : null;
   const isActive = s => String(s).toLowerCase() === 'active';
@@ -1220,6 +1221,16 @@ function renderEditEvent() {
         </div>
         <div style="font-size:12px;color:#6b7c7e">${signed} signed up so far (Track Users Count). The limit can't go below that.</div>
       </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div class="lbl">Signed up · ${emails.length}</div>
+          ${emails.length ? '<button type="button" id="ee-copy" class="btn-ghost" style="font-size:12px;padding:6px 12px">Copy all emails</button>' : ''}
+        </div>
+        ${emails.length
+          ? '<div style="border:1px solid #e9f0f0;border-radius:10px;max-height:168px;overflow:auto">' + emails.map((em, i) =>
+              '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13px;' + (i ? 'border-top:1px solid #eef3f3' : '') + '"><span style="font-size:12px;color:#6b7c7e;font-variant-numeric:tabular-nums;width:20px">' + (i + 1) + '</span><a href="mailto:' + esc(em) + '" style="color:#0d7186;text-decoration:none;word-break:break-all">' + esc(em) + '</a></div>').join('') + '</div>'
+          : '<div style="font-size:13px;color:#6b7c7e">Nobody has signed up yet.</div>'}
+      </div>
       <div style="background:#f7fafa;border:1px solid #eef3f3;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
         <div class="lbl">Card preview</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1255,6 +1266,12 @@ function renderEditEvent() {
     m.err = ''; renderEditEvent();
   };
   mount.querySelector('[data-nolimit]').onchange = ev2 => { m.limit = ev2.target.checked ? 0 : Math.max(signed, startLimit || 1); renderEditEvent(); };
+  const copyBtn = mount.querySelector('#ee-copy');
+  if (copyBtn) copyBtn.onclick = async () => {
+    try { await navigator.clipboard.writeText(emails.join(', ')); copyBtn.textContent = 'Copied ✓'; }
+    catch (_) { copyBtn.textContent = 'Copy failed'; }
+    setTimeout(() => { copyBtn.textContent = 'Copy all emails'; }, 2000);
+  };
   mount.querySelector('#ee-cancel').onclick = closeEditEvent;
   mount.querySelector('.backdrop').onclick = ev2 => { if (ev2.target.classList.contains('backdrop')) closeEditEvent(); };
   mount.querySelector('#ee-ok').onclick = async () => {
