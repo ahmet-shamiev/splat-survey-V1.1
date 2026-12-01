@@ -311,16 +311,19 @@ async function datesTable() {
   const primary = t.fields.find(x => x.id === t.primaryFieldId);
   return { table: t.id, field: primary.name };
 }
-// Date records from today (New York time) on, oldest first: [{ id, iso }]
+// Date records from today (New York time) on, oldest first: [{ id, iso }].
+// The dates table holds several records for the same day; only the first one
+// Airtable returns for each day is offered, since any of them means the same date.
 async function getDateOptions() {
   const { table, field } = await datesTable();
   const recs = await listAll(table, 'pageSize=100&cellFormat=string&timeZone=America%2FNew_York&userLocale=en-us&fields%5B%5D=' + encodeURIComponent(field));
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
-  const seen = new Set();
-  const dates = recs
-    .map(r => ({ id: r.id, iso: toISO(r.fields[field]) }))
-    .filter(d => d.iso && d.iso >= today && !seen.has(d.id) && seen.add(d.id))
-    .sort((a, b) => a.iso.localeCompare(b.iso));
+  const byDay = new Map();
+  recs.forEach(r => {
+    const iso = toISO(r.fields[field]);
+    if (iso && iso >= today && !byDay.has(iso)) byDay.set(iso, { id: r.id, iso });
+  });
+  const dates = [...byDay.values()].sort((a, b) => a.iso.localeCompare(b.iso));
   return { dates };
 }
 
