@@ -125,8 +125,16 @@ async function getEvents() {
       usersCount: Number(f(r, 'Track Users Count')) || 0,
       // Emails of people who signed up (lookup from the Events Survey table).
       signedEmails: [...new Set([].concat(r.fields['Email (from Events Survey)'] || [])
-        .map(v => flat(v).trim()).filter(Boolean))]
+        .map(v => flat(v).trim()).filter(Boolean))],
+      // Linked Date records (ids) and their dates, in the same order.
+      dateIds: [].concat(r.fields[EVENT_DATE_LINK] || []).filter(x => typeof x === 'string'),
+      dates: [].concat(r.fields['M/DD/YYYY (from Date)'] || []).map(toISO)
     }))
+    // An event with several dates is listed under its next upcoming one.
+    .map(e => {
+      const next = e.dates.filter(Boolean).sort().find(d => new Date(d + 'T12:00:00') >= cutoff);
+      return next ? { ...e, date: next } : e;
+    })
     // Events with no date yet are kept (they show under "No date yet"); dated ones from yesterday on.
     .filter(e => !e.date || new Date(e.date + 'T12:00:00') >= cutoff)
     .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -279,10 +287,47 @@ async function getEventStatuses() {
   return { statuses: [...set], source: 'records' };
 }
 
-// Save Status and/or "Event Users Limit" from the "Edit event" pop-up.
+// ---- Dates for the "Edit event" pop-up ----
+// Events."Date" links to a table of date records. Its table and primary field are found
+// from the base schema (token needs schema.bases:read). Without that scope, set
+// AIRTABLE_DATES_TABLE (table name or id) and AIRTABLE_DATES_FIELD (its date-like field).
+const EVENT_DATE_LINK = process.env.AIRTABLE_EVENT_DATE_FIELD || 'Date';
+function toISO(v) {
+  const s = String(flat(v) || '').trim();
+  const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (us) return us[3] + '-' + us[1].padStart(2, '0') + '-' + us[2].padStart(2, '0');
+  const iso = s.match(/^\d{4}-\d{2}-\d{2}/);
+  return iso ? iso[0] : '';
+}
+async function datesTable() {
+  if (process.env.AIRTABLE_DATES_TABLE)
+    return { table: process.env.AIRTABLE_DATES_TABLE, field: process.env.AIRTABLE_DATES_FIELD || 'Name' };
+  const meta = await at('https://api.airtable.com/v0/meta/bases/' + BASE + '/tables');
+  const ev = (meta.tables || []).find(x => x.id === T_EVENTS || x.name === T_EVENTS);
+  const link = ev && ev.fields.find(x => x.name === EVENT_DATE_LINK);
+  const linkedId = link && link.options && link.options.linkedTableId;
+  const t = linkedId && meta.tables.find(x => x.id === linkedId);
+  if (!t) throw Object.assign(new Error('Could not find the table linked by Events "' + EVENT_DATE_LINK + '". Set AIRTABLE_DATES_TABLE in Netlify.'), { status: 500 });
+  const primary = t.fields.find(x => x.id === t.primaryFieldId);
+  return { table: t.id, field: primary.name };
+}
+// Date records from today (New York time) on, oldest first: [{ id, iso }]
+async function getDateOptions() {
+  const { table, field } = await datesTable();
+  const recs = await listAll(table, 'pageSize=100&cellFormat=string&timeZone=America%2FNew_York&userLocale=en-us&fields%5B%5D=' + encodeURIComponent(field));
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const seen = new Set();
+  const dates = recs
+    .map(r => ({ id: r.id, iso: toISO(r.fields[field]) }))
+    .filter(d => d.iso && d.iso >= today && !seen.has(d.id) && seen.add(d.id))
+    .sort((a, b) => a.iso.localeCompare(b.iso));
+  return { dates };
+}
+
+// Save Status, "Event Users Limit" and/or linked Dates from the "Edit event" pop-up.
 // limit: a whole number, or null / 0 for no limit.
 async function updateEventSettings(payload) {
-  const { eventId, status, limit } = payload;
+  const { eventId, status, limit, dateIds } = payload;
   if (!eventId) throw Object.assign(new Error('eventId is required'), { status: 400 });
   const fields = {};
   if (status !== undefined) {
@@ -293,6 +338,11 @@ async function updateEventSettings(payload) {
     const n = limit === null || limit === '' ? 0 : Number(limit);
     if (!Number.isInteger(n) || n < 0) throw Object.assign(new Error('limit must be a whole number'), { status: 400 });
     fields['Event Users Limit'] = n || null;
+  }
+  if (dateIds !== undefined) {
+    if (!Array.isArray(dateIds) || dateIds.some(id => !/^rec[A-Za-z0-9]{14}$/.test(String(id))))
+      throw Object.assign(new Error('dateIds must be a list of record ids'), { status: 400 });
+    fields[EVENT_DATE_LINK] = [...new Set(dateIds)];
   }
   if (!Object.keys(fields).length) return { ok: true };
   try {
@@ -623,6 +673,8 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers, body: JSON.stringify(await getStaffPositions()) };
     if (event.httpMethod === 'POST' && resource === 'staff')
       return { statusCode: 200, headers, body: JSON.stringify({ staff: await createStaffMember(JSON.parse(event.body || '{}')) }) };
+    if (event.httpMethod === 'GET' && resource === 'date-options')
+      return { statusCode: 200, headers, body: JSON.stringify(await getDateOptions()) };
     if (event.httpMethod === 'GET' && resource === 'event-statuses')
       return { statusCode: 200, headers, body: JSON.stringify(await getEventStatuses()) };
     if (event.httpMethod === 'PATCH' && resource === 'event-settings')
