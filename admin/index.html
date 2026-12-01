@@ -376,6 +376,7 @@ function render() {
         <div style="flex:1;min-width:260px">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
             <div style="font-size:13px;font-weight:600;color:#0d7d94;font-family:'DM Mono',monospace">${esc(fmtDate(e.date))}</div>
+            ${(e.dateIds || []).length > 1 ? '<div style="font-size:12px;color:#5f7275">+' + ((e.dateIds || []).length - 1) + ' more date' + ((e.dateIds || []).length > 2 ? 's' : '') + '</div>' : ''}
             <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:#e4f7ec;color:#2f7a52">Active</div>
           </div>
           <div style="font-size:16px;font-weight:600;line-height:1.35;letter-spacing:-0.01em">${esc(e.title)}</div>
@@ -1171,9 +1172,17 @@ const STATUS_HELP = {
   active: 'Shown in the portal. Staff can be assigned.',
   inactive: 'Hidden from the portal lists after saving.'
 };
+let DATE_OPTIONS = null;   // [{ id, iso }] date records from today on, loaded once
+let DATE_OPTIONS_ERR = '';
 async function openEditEvent(e) {
-  state.editEvent = { e, status: e.status || 'Active', limit: Number(e.limit) || 0, busy: false, err: '' };
+  state.editEvent = { e, status: e.status || 'Active', limit: Number(e.limit) || 0, dateIds: [...(e.dateIds || [])], dateOpen: false, busy: false, err: '' };
   renderEditEvent();
+  if (!DATE_OPTIONS) {
+    getJSON(API + '?resource=date-options')
+      .then(d => { DATE_OPTIONS = d.dates || []; DATE_OPTIONS_ERR = ''; })
+      .catch(err => { DATE_OPTIONS_ERR = err.message; console.error('[date-options]', err); })
+      .then(() => { if (state.editEvent) renderEditEvent(); });
+  }
   if (!EVENT_STATUSES) {
     try { EVENT_STATUSES = (await getJSON(API + '?resource=event-statuses')).statuses || []; }
     catch (err) { EVENT_STATUSES = ['Active', 'Inactive']; console.error('[event-statuses]', err); }
@@ -1181,6 +1190,7 @@ async function openEditEvent(e) {
   }
 }
 // Section header used in the Edit event pop-up: icon, title, one-line hint, optional tag on the right.
+const ICON_DATES = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
 const ICON_STATUS = '<path d="M4 21V4h11l-1.5 4L15 12H4"/>';
 const ICON_LIMIT = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 8v6M14 11h6"/>';
 const ICON_USERS = '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>';
@@ -1201,7 +1211,39 @@ function renderEditEvent() {
   const startStatus = e.status || 'Active', startLimit = Number(e.limit) || 0;
   const statuses = EVENT_STATUSES ? [...new Set([startStatus, ...EVENT_STATUSES])] : null;
   const isActive = s => String(s).toLowerCase() === 'active';
+  // Dates: every known record id → ISO date (the event's own links, past ones too, plus the options).
+  const isoOf = new Map();
+  (e.dateIds || []).forEach((id, i) => isoOf.set(id, (e.dates || [])[i] || ''));
+  (DATE_OPTIONS || []).forEach(d => isoOf.set(d.id, d.iso));
+  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const startIds = e.dateIds || [];
+  const datesChanged = startIds.length !== m.dateIds.length || startIds.some(id => !m.dateIds.includes(id));
+  const chosen = m.dateIds.map(id => ({ id, iso: isoOf.get(id) || '' })).sort((a, b) => (a.iso || '9999').localeCompare(b.iso || '9999'));
+  const chips = chosen.length
+    ? chosen.map(d => {
+        const past = d.iso && d.iso < todayIso;
+        return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:999px;font-size:12px;font-weight:600;${past ? 'background:#eef1f1;color:#5f7275' : 'background:#e4f4f7;color:#0d5f71'}">${esc(d.iso ? fmtDate(d.iso) : 'Unknown date')}${past ? ' · past' : ''}<button type="button" data-undate="${esc(d.id)}" aria-label="Remove ${esc(d.iso ? fmtDate(d.iso) : 'date')}" style="cursor:pointer;border:none;background:rgba(13,113,134,0.12);color:inherit;width:20px;height:20px;border-radius:50%;font-size:13px;line-height:1;padding:0">×</button></span>`;
+      }).join('')
+    : '<span style="font-size:13px;color:#6b7c7e">No dates linked yet.</span>';
+  let picker = '';
+  if (m.dateOpen) {
+    if (DATE_OPTIONS_ERR) picker = '<div style="font-size:13px;color:#a05252;line-height:1.5">Could not load dates: ' + esc(DATE_OPTIONS_ERR) + '</div>';
+    else if (!DATE_OPTIONS) picker = '<div style="font-size:13px;color:#6b7c7e">Loading dates…</div>';
+    else if (!DATE_OPTIONS.length) picker = '<div style="font-size:13px;color:#6b7c7e">No date records from today on.</div>';
+    else {
+      let lastMonth = '';
+      picker = '<div id="ee-pick" style="border:1px solid #dde5e6;border-radius:10px;max-height:240px;overflow:auto;background:#fff">' + DATE_OPTIONS.map(d => {
+        const mo = monthLabel(d.iso);
+        const head = mo !== lastMonth ? '<div style="position:sticky;top:0;background:#f8fbfb;padding:6px 12px;font-size:11px;font-weight:600;letter-spacing:0.08em;color:#5f7275;border-bottom:1px solid #eef3f3">' + esc(mo) + '</div>' : '';
+        lastMonth = mo;
+        const on = m.dateIds.includes(d.id);
+        return head + `<label style="display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid #f1f5f5;${on ? 'background:#f2fafb;font-weight:600' : ''}"><input type="checkbox" data-date-id="${esc(d.id)}" ${on ? 'checked' : ''} style="width:17px;height:17px;accent-color:#0d7d94">${esc(fmtDate(d.iso))}</label>`;
+      }).join('') + '</div>';
+    }
+  }
+
   const changes = [];
+  if (datesChanged) changes.push('Dates → ' + m.dateIds.length);
   if (m.status !== startStatus) changes.push('Status → ' + m.status);
   if (m.limit !== startLimit) changes.push('Limit → ' + (m.limit || 'none'));
   const preview = slotsPill({ usersCount: signed, signedEmails: emails, limit: m.limit });
@@ -1225,6 +1267,13 @@ function renderEditEvent() {
       <div style="font-size:13px;color:#6b7c7e;margin-top:4px">${esc(fmtDate(e.date))} · ${esc(c ? c.calendar : 'No calendar type')}</div>
     </div>
     <div style="padding:20px 26px;display:flex;flex-direction:column;gap:14px">
+      <section class="ee-sec">
+        ${secHead(ICON_DATES, 'Dates · ' + m.dateIds.length, 'Linked records from the Airtable “Date” field. Pick from today on.')}
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${chips}</div>
+        <div><button type="button" id="ee-dates" class="btn-ghost" style="font-size:13px;padding:8px 14px" aria-expanded="${m.dateOpen}">${m.dateOpen ? 'Done' : '+ Add dates'}</button></div>
+        ${picker}
+      </section>
+
       <section class="ee-sec">
         ${secHead(ICON_STATUS, 'Status', 'Options come from the Airtable “Status” field.')}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">${statusCards}</div>
@@ -1284,6 +1333,20 @@ function renderEditEvent() {
     m.err = ''; renderEditEvent();
   };
   mount.querySelector('[data-nolimit]').onchange = ev2 => { m.limit = ev2.target.checked ? 0 : Math.max(signed, startLimit || 1); renderEditEvent(); };
+  // Dates picker
+  const pick = mount.querySelector('#ee-pick');
+  if (pick) { pick.scrollTop = m.pickScroll || 0; pick.onscroll = () => { m.pickScroll = pick.scrollTop; }; }
+  mount.querySelector('#ee-dates').onclick = () => { m.dateOpen = !m.dateOpen; m.pickScroll = 0; renderEditEvent(); };
+  mount.querySelectorAll('[data-date-id]').forEach(cb => {
+    cb.onchange = () => {
+      const id = cb.dataset.dateId;
+      m.dateIds = cb.checked ? [...m.dateIds, id] : m.dateIds.filter(x => x !== id);
+      m.err = ''; renderEditEvent();
+    };
+  });
+  mount.querySelectorAll('[data-undate]').forEach(b => {
+    b.onclick = () => { m.dateIds = m.dateIds.filter(x => x !== b.dataset.undate); m.err = ''; renderEditEvent(); };
+  });
   const copyBtn = mount.querySelector('#ee-copy');
   if (copyBtn) copyBtn.onclick = async () => {
     try { await navigator.clipboard.writeText(emails.join(', ')); copyBtn.textContent = 'Copied ✓'; }
@@ -1298,9 +1361,18 @@ function renderEditEvent() {
     const body = { eventId: e.id };
     if (m.status !== startStatus) body.status = m.status;
     if (m.limit !== startLimit) body.limit = m.limit || null;
+    if (datesChanged) body.dateIds = m.dateIds;
     try {
       await getJSON(API + '?resource=event-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       e.status = m.status; e.limit = m.limit;
+      if (datesChanged) {
+        e.dateIds = [...m.dateIds];
+        e.dates = e.dateIds.map(id => isoOf.get(id) || '');
+        const upcoming = e.dates.filter(d => d && d >= todayIso).sort();
+        e.date = upcoming[0] || e.dates.filter(Boolean).sort()[0] || '';
+        // Keep the list sorted by date after a change.
+        state.events.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+      }
       const all = ALL_EVENTS.find(x => x.id === e.id);
       if (all) { all.status = m.status; all.limit = m.limit; }
       if (!isActive(m.status)) {
