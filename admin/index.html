@@ -1218,7 +1218,11 @@ function renderEditEvent() {
   const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
   const startIds = e.dateIds || [];
   const datesChanged = startIds.length !== m.dateIds.length || startIds.some(id => !m.dateIds.includes(id));
-  const chosen = m.dateIds.map(id => ({ id, iso: isoOf.get(id) || '' })).sort((a, b) => (a.iso || '9999').localeCompare(b.iso || '9999'));
+  // One chip per day, even if the event links two records of the same day.
+  const chosenDays = new Map();
+  m.dateIds.forEach(id => { const iso = isoOf.get(id) || ''; const k = iso || id; if (!chosenDays.has(k)) chosenDays.set(k, { id, iso }); });
+  const chosen = [...chosenDays.values()].sort((a, b) => (a.iso || '9999').localeCompare(b.iso || '9999'));
+  const chosenIsos = new Set(m.dateIds.map(id => isoOf.get(id)).filter(Boolean));
   const chips = chosen.length
     ? chosen.map(d => {
         const past = d.iso && d.iso < todayIso;
@@ -1236,7 +1240,7 @@ function renderEditEvent() {
         const mo = monthLabel(d.iso);
         const head = mo !== lastMonth ? '<div style="position:sticky;top:0;background:#f8fbfb;padding:6px 12px;font-size:11px;font-weight:600;letter-spacing:0.08em;color:#5f7275;border-bottom:1px solid #eef3f3">' + esc(mo) + '</div>' : '';
         lastMonth = mo;
-        const on = m.dateIds.includes(d.id);
+        const on = chosenIsos.has(d.iso);
         return head + `<label style="display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid #f1f5f5;${on ? 'background:#f2fafb;font-weight:600' : ''}"><input type="checkbox" data-date-id="${esc(d.id)}" ${on ? 'checked' : ''} style="width:17px;height:17px;accent-color:#0d7d94">${esc(fmtDate(d.iso))}</label>`;
       }).join('') + '</div>';
     }
@@ -1337,15 +1341,17 @@ function renderEditEvent() {
   const pick = mount.querySelector('#ee-pick');
   if (pick) { pick.scrollTop = m.pickScroll || 0; pick.onscroll = () => { m.pickScroll = pick.scrollTop; }; }
   mount.querySelector('#ee-dates').onclick = () => { m.dateOpen = !m.dateOpen; m.pickScroll = 0; renderEditEvent(); };
+  // Ticking a day adds its record; unticking or × removes every linked record of that day.
+  const dropDay = id => { const iso = isoOf.get(id); m.dateIds = m.dateIds.filter(x => x !== id && !(iso && isoOf.get(x) === iso)); };
   mount.querySelectorAll('[data-date-id]').forEach(cb => {
     cb.onchange = () => {
       const id = cb.dataset.dateId;
-      m.dateIds = cb.checked ? [...m.dateIds, id] : m.dateIds.filter(x => x !== id);
+      if (cb.checked) m.dateIds = [...m.dateIds, id]; else dropDay(id);
       m.err = ''; renderEditEvent();
     };
   });
   mount.querySelectorAll('[data-undate]').forEach(b => {
-    b.onclick = () => { m.dateIds = m.dateIds.filter(x => x !== b.dataset.undate); m.err = ''; renderEditEvent(); };
+    b.onclick = () => { dropDay(b.dataset.undate); m.err = ''; renderEditEvent(); };
   });
   const copyBtn = mount.querySelector('#ee-copy');
   if (copyBtn) copyBtn.onclick = async () => {
