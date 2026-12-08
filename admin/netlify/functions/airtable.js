@@ -620,6 +620,206 @@ async function createAssignments(payload) {
   return { created, unmatched };
 }
 
+// ---- Tasks page: a Task's chosen days become Events records linked back to it ----
+// Tasks."Date-Task Junction" <-> Events."Task" is one link pair, so writing Events.Task
+// also fills the Task side. Field names can be changed with the env vars below.
+const T_TASKS = process.env.AIRTABLE_TASKS_TABLE || 'Tasks';
+const TASK_EVENTS_LINK = process.env.AIRTABLE_TASK_EVENTS_FIELD || 'Date-Task Junction';
+const TASK_DETAILS = process.env.AIRTABLE_TASK_DETAILS_FIELD || 'Task Initial Name';
+const EVENT_TASK_LINK = process.env.AIRTABLE_EVENT_TASK_FIELD || 'Task';
+const EVENT_BOOKING_LINK = process.env.AIRTABLE_EVENT_BOOKING_FIELD || 'Booking';
+const EVENT_START = process.env.AIRTABLE_EVENT_START_FIELD || 'Event Start Time';
+const EVENT_END = process.env.AIRTABLE_EVENT_END_FIELD || 'Event End Time';
+const STR = '&cellFormat=string&timeZone=America%2FNew_York&userLocale=en-us';
+
+let metaCache = null;
+async function baseMeta() {
+  if (!metaCache || Date.now() - metaCache.at > 60000)
+    metaCache = { at: Date.now(), data: await at('https://api.airtable.com/v0/meta/bases/' + BASE + '/tables') };
+  return metaCache.data;
+}
+const findTable = (meta, name) => (meta.tables || []).find(x => x.id === name || x.name === name);
+
+// Names of the Tasks primary field and of its link to Bookings (the same table Events."Booking" links to).
+async function taskShape() {
+  const out = { primary: null, booking: 'Booking', startType: 'singleLineText', endType: 'singleLineText' };
+  try {
+    const meta = await baseMeta();
+    const t = findTable(meta, T_TASKS), ev = findTable(meta, T_EVENTS);
+    if (t) out.primary = (t.fields.find(x => x.id === t.primaryFieldId) || {}).name || null;
+    const evBooking = ev && ev.fields.find(x => x.name === EVENT_BOOKING_LINK);
+    const bookingTable = evBooking && evBooking.options && evBooking.options.linkedTableId;
+    const tb = t && bookingTable && t.fields.find(x => x.type === 'multipleRecordLinks' && x.options && x.options.linkedTableId === bookingTable);
+    if (tb) out.booking = tb.name;
+    const st = ev && ev.fields.find(x => x.name === EVENT_START), en = ev && ev.fields.find(x => x.name === EVENT_END);
+    if (st) out.startType = st.type;
+    if (en) out.endType = en.type;
+  } catch (e) { /* no schema scope: defaults above */ }
+  return out;
+}
+
+// '3:00pm', '1/5/2027 3:00pm', '15:00' -> '15:00'
+function hhmm(s) {
+  const m = String(s || '').match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+  if (!m) return '';
+  let h = +m[1];
+  if (m[3]) h = (h % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0);
+  return String(h).padStart(2, '0') + ':' + m[2];
+}
+// '15:00' -> '3:00pm'
+const clock12 = t => { const [h, m] = t.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h >= 12 ? 'pm' : 'am'); };
+// New York wall time -> UTC ISO string, for date-time fields.
+function nyToUTC(iso, time) {
+  const [y, mo, d] = iso.split('-').map(Number), [h, mi] = time.split(':').map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .formatToParts(new Date(guess)).map(x => [x.type, x.value]));
+  const offset = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - guess;
+  return new Date(guess - offset).toISOString();
+}
+const timeValue = (type, iso, time) =>
+  type === 'dateTime' ? nyToUTC(iso, time) : type === 'date' ? iso : clock12(time);
+
+// Events by record id, read in string format (dates, times and links as text).
+async function eventsByIds(ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const formula = 'OR(' + ids.slice(i, i + 50).map(id => `RECORD_ID()='${id}'`).join(',') + ')';
+    out.push(...await listAll(T_EVENTS, 'pageSize=100' + STR + '&filterByFormula=' + encodeURIComponent(formula)));
+  }
+  return out.map(r => ({
+    id: r.id,
+    date: toISO(String(r.fields['M/DD/YYYY (from Date)'] || '').split(',')[0]),
+    status: String(r.fields['Status'] || ''),
+    start: hhmm(r.fields[EVENT_START]),
+    end: hhmm(r.fields[EVENT_END]),
+    limit: Number(r.fields['Event Users Limit']) || 0,
+    users: Number(r.fields['Track Users Count']) || 0,
+    brief: String(r.fields[BRIEF_FIELD] || ''),
+    calendarType: String(r.fields['Calendar Type'] || '').split(',')[0].trim()
+  }));
+}
+
+async function getTasks() {
+  const shape = await taskShape();
+  const [raw, str] = await Promise.all([listAll(T_TASKS, 'pageSize=100'), listAll(T_TASKS, 'pageSize=100' + STR)]);
+  const disp = new Map(str.map(r => [r.id, r.fields]));
+  const eventIds = [...new Set(raw.flatMap(r => [].concat(r.fields[TASK_EVENTS_LINK] || [])))];
+  const events = await eventsByIds(eventIds);
+  const staff = await getAssignments(eventIds).catch(() => ({}));
+  const evMap = new Map(events.map(e => [e.id, { ...e, staff: (staff[e.id] || []).length }]));
+  const tasks = raw.map(r => {
+    const d = disp.get(r.id) || {};
+    return {
+      id: r.id,
+      name: String((shape.primary && d[shape.primary]) || d['Name'] || d[TASK_DETAILS] || 'Task'),
+      details: String(d[TASK_DETAILS] || ''),
+      booking: String(d[shape.booking] || ''),
+      created: r.createdTime,
+      events: [].concat(r.fields[TASK_EVENTS_LINK] || []).map(id => evMap.get(id)).filter(Boolean)
+        .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))
+    };
+  }).sort((a, b) => b.created.localeCompare(a.created));
+  return { tasks };
+}
+
+// The first Date record for each day, all days: Map iso -> id. Plus the table, to add missing days.
+async function dateRecordMap() {
+  const { table, field } = await datesTable();
+  const recs = await listAll(table, 'pageSize=100' + STR + '&fields%5B%5D=' + encodeURIComponent(field));
+  const map = new Map();
+  recs.forEach(r => { const iso = toISO(r.fields[field]); if (iso && !map.has(iso)) map.set(iso, r.id); });
+  return { map, table, field };
+}
+async function addDateRecord(table, field, iso) {
+  let type = 'singleLineText';
+  try { const t = findTable(await baseMeta(), table); const fl = t && t.fields.find(x => x.name === field); if (fl) type = fl.type; } catch (e) {}
+  if (!['date', 'singleLineText'].includes(type))
+    throw Object.assign(new Error('There is no Date record for ' + iso + ', and the Date table cannot be filled from the portal. Add that day in the Date table first.'), { status: 422 });
+  const [y, m, d] = iso.split('-');
+  const value = type === 'date' ? iso : (+m) + '/' + d + '/' + y;
+  const res = await at(api(table), { method: 'POST', body: JSON.stringify({ fields: { [field]: value }, typecast: true }) });
+  return res.id;
+}
+
+// Writes records in groups of 10. If "Calendar Type" is a select instead of a link, retries with text.
+async function writeEvents(method, records) {
+  const ids = [];
+  for (let i = 0; i < records.length; i += 10) {
+    const chunk = records.slice(i, i + 10);
+    const send = list => at(api(T_EVENTS), { method, body: JSON.stringify({ records: list, typecast: true }) });
+    let res;
+    try { res = await send(chunk); }
+    catch (e) {
+      if (e.status !== 422 || !chunk.some(r => Array.isArray(r.fields['Calendar Type']))) throw e;
+      res = await send(chunk.map(r => ({ ...r, fields: { ...r.fields, 'Calendar Type': r.fields['Calendar Type'] && r.fields['Calendar Type'][0] } })));
+    }
+    ids.push(...res.records.map(r => r.id));
+  }
+  return ids;
+}
+
+// Schedule a task: one Events record per chosen day, linked to the Task, its Booking and the Date record.
+// Days that already have an event for this task are updated; days removed are set to Inactive.
+// payload: { taskId, dates: ['2027-01-05', ...], start: '15:00', end: '17:00', limit, brief, calendarType }
+async function scheduleTask(p) {
+  const isId = s => /^rec[A-Za-z0-9]{14}$/.test(String(s || ''));
+  if (!isId(p.taskId)) throw Object.assign(new Error('taskId is required'), { status: 400 });
+  const dates = [...new Set((p.dates || []).map(String))].sort();
+  if (dates.some(d => !/^\d{4}-\d{2}-\d{2}$/.test(d))) throw Object.assign(new Error('dates must look like 2027-01-05'), { status: 400 });
+  const start = hhmm(p.start), end = hhmm(p.end);
+  if (!start || !end) throw Object.assign(new Error('Start and end time are required'), { status: 400 });
+  if (end <= start) throw Object.assign(new Error('End time must be after the start time'), { status: 400 });
+  const limit = p.limit === null || p.limit === '' || p.limit === undefined ? 0 : Number(p.limit);
+  if (!Number.isInteger(limit) || limit < 0) throw Object.assign(new Error('User limit must be a whole number'), { status: 400 });
+
+  const shape = await taskShape();
+  const task = await at(api(T_TASKS) + '/' + p.taskId);
+  const bookingIds = [].concat(task.fields[shape.booking] || []);
+  const existing = await eventsByIds([].concat(task.fields[TASK_EVENTS_LINK] || []));
+  const byDate = new Map();
+  existing.forEach(e => { if (e.date && !byDate.has(e.date)) byDate.set(e.date, e); });
+
+  const common = {
+    [EVENT_START]: null, [EVENT_END]: null,
+    'Event Users Limit': limit || null,
+    'Status': 'Active',
+    [EVENT_TASK_LINK]: [p.taskId]
+  };
+  if (bookingIds.length) common[EVENT_BOOKING_LINK] = bookingIds;
+  if (String(p.brief || '').trim()) common[BRIEF_FIELD] = String(p.brief);
+  if (p.calendarType) common['Calendar Type'] = [String(p.calendarType)];
+  const fieldsFor = iso => ({ ...common,
+    [EVENT_START]: timeValue(shape.startType, iso, start),
+    [EVENT_END]: timeValue(shape.endType, iso, end) });
+
+  const toUpdate = [], toCreate = [];
+  const newDays = dates.filter(d => !byDate.has(d));
+  let dmap = null;
+  if (newDays.length) dmap = await dateRecordMap();
+  for (const iso of dates) {
+    const ev = byDate.get(iso);
+    if (ev) { toUpdate.push({ id: ev.id, fields: fieldsFor(iso) }); continue; }
+    let dateId = dmap.map.get(iso);
+    if (!dateId) { dateId = await addDateRecord(dmap.table, dmap.field, iso); dmap.map.set(iso, dateId); }
+    toCreate.push({ fields: { ...fieldsFor(iso), [EVENT_DATE_LINK]: [dateId] } });
+  }
+  const toDeactivate = existing.filter(e => !dates.includes(e.date) && !/^inactive$/i.test(e.status))
+    .map(e => ({ id: e.id, fields: { 'Status': 'Inactive' } }));
+
+  try {
+    const created = await writeEvents('POST', toCreate);
+    const updated = await writeEvents('PATCH', toUpdate);
+    const deactivated = await writeEvents('PATCH', toDeactivate);
+    return { ok: true, created: created.length, updated: updated.length, deactivated: deactivated.length };
+  } catch (e) {
+    if (e.status === 422)
+      throw Object.assign(new Error('Airtable refused the change: ' + e.message + '. Check that "' + EVENT_START + '", "' + EVENT_END + '", "Event Users Limit" and "' + BRIEF_FIELD + '" are editable fields, not formulas.'), { status: 422 });
+    throw e;
+  }
+}
+
 // ---- Sign-in check: answers 401 unless the request has a valid session cookie (set by auth.js) ----
 const requireSession = (() => {
   const crypto = require('crypto');
@@ -676,6 +876,10 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers, body: JSON.stringify(await getStaffPositions()) };
     if (event.httpMethod === 'POST' && resource === 'staff')
       return { statusCode: 200, headers, body: JSON.stringify({ staff: await createStaffMember(JSON.parse(event.body || '{}')) }) };
+    if (event.httpMethod === 'GET' && resource === 'tasks')
+      return { statusCode: 200, headers, body: JSON.stringify(await getTasks()) };
+    if (event.httpMethod === 'POST' && resource === 'task-schedule')
+      return { statusCode: 200, headers, body: JSON.stringify(await scheduleTask(JSON.parse(event.body || '{}'))) };
     if (event.httpMethod === 'GET' && resource === 'date-options')
       return { statusCode: 200, headers, body: JSON.stringify(await getDateOptions()) };
     if (event.httpMethod === 'GET' && resource === 'event-statuses')
