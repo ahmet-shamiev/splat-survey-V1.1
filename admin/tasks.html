@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SplatLab Admin · Tasks</title>
+<script src="auth-guard.js"></script>
+<script src="calendars.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #f4f7f7; font-family: 'DM Sans', sans-serif; color: #1e2a2c; }
+  a { color: #0d7d94; } a:hover { color: #095a6c; }
+  input, select, button, textarea { font-family: 'DM Sans', sans-serif; }
+  :focus-visible { outline: 2px solid #22b8cf; outline-offset: 2px; }
+  .topbar { background:#0d7186; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; position:sticky; top:0; z-index:40; }
+  .navlink { font-size:13px; font-weight:600; color:rgba(255,255,255,0.8); text-decoration:none; padding:7px 12px; border-radius:8px; }
+  .navlink:hover { color:#fff; background:rgba(255,255,255,0.12); }
+  .navlink.on { color:#fff; background:rgba(255,255,255,0.2); }
+  .wrap { max-width:1180px; margin:0 auto; padding:28px 24px 96px; }
+  .btn { white-space:nowrap; cursor:pointer; border:none; background:#0d7d94; color:#fff; font-size:13px; font-weight:600; padding:10px 16px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+  .btn:hover { background:#0a6376; }
+  .btn[disabled] { opacity:0.45; cursor:default; }
+  .btn-ghost { white-space:nowrap; cursor:pointer; border:1.5px solid #dde5e6; background:#fff; color:#4d6265; font-size:13px; font-weight:600; padding:9px 14px; border-radius:10px; }
+  .btn-ghost:hover { border-color:#b9cbcd; }
+  .inp { padding:10px 12px; font-size:14px; border:1.5px solid #dde5e6; border-radius:10px; background:#fff; color:#1e2a2c; outline:none; width:100%; }
+  .inp:focus { border-color:#22b8cf; }
+  .lbl { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#93a3a5; }
+  .tab { cursor:pointer; border:1.5px solid #dde5e6; background:#fff; color:#4d6265; font-size:13px; font-weight:600; padding:7px 13px; border-radius:999px; }
+  .tab.on { border-color:#0d7d94; background:#e3f4f7; color:#0d5f71; }
+  .card { background:#fff; border:1px solid #e2eaea; border-radius:12px; padding:18px 20px; display:grid; grid-template-columns:minmax(0,1fr) 170px; gap:18px; align-items:start; }
+  .pill { display:inline-block; font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; }
+  .days { margin-top:12px; border:1px solid #eef3f3; border-radius:10px; overflow:hidden; }
+  .day { display:grid; grid-template-columns:150px 130px minmax(0,1fr) 110px; gap:12px; padding:9px 12px; font-size:13px; border-top:1px solid #eef3f3; align-items:center; }
+  .day:first-child { border-top:none; }
+  .backdrop { position:fixed; inset:0; background:rgba(16,38,42,0.45); display:flex; align-items:center; justify-content:center; padding:24px; z-index:60; }
+  .modal { background:#fff; border-radius:14px; width:100%; max-width:760px; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
+  .sec { border:1px solid #e2eaea; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .seg { display:inline-flex; border:1.5px solid #dde5e6; border-radius:10px; overflow:hidden; }
+  .seg button { cursor:pointer; border:none; background:#fff; color:#4d6265; font-size:13px; font-weight:600; padding:8px 14px; }
+  .seg button.on { background:#e3f4f7; color:#0d5f71; }
+  .seg button + button { border-left:1.5px solid #dde5e6; }
+  .wd { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:6px 10px; border:1.5px solid #dde5e6; border-radius:999px; cursor:pointer; }
+  .wd:has(input:checked) { border-color:#22b8cf; background:#e3f4f7; color:#0d5f71; font-weight:600; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:5px 6px 5px 11px; border-radius:999px; background:#e3f4f7; color:#0d5f71; }
+  .chip.new { background:#e7f6ec; color:#1f6b3a; }
+  .chip button { cursor:pointer; border:none; background:rgba(0,0,0,0.06); color:inherit; width:20px; height:20px; border-radius:50%; font-size:13px; line-height:1; }
+  .chip.off { background:#f7eded; color:#a05252; text-decoration:line-through; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#10343b; color:#fff; padding:14px 20px; border-radius:12px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
+  @media (max-width: 720px) {
+    .topbar { padding:12px 16px; }
+    .wrap { padding:20px 16px 80px; }
+    .card { grid-template-columns:1fr; }
+    .day { grid-template-columns:1fr 1fr; }
+    .backdrop { padding:0; align-items:flex-end; }
+    .modal { max-height:96vh; border-radius:14px 14px 0 0; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="font-size:17px;font-weight:700;color:#fff;letter-spacing:-0.01em">SplatLab · Event Survey</div>
+    <div style="font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.16);padding:3px 8px;border-radius:4px">Admin</div>
+    <nav style="display:flex;gap:4px">
+      <a class="navlink on" href="tasks.html">Tasks</a>
+      <a class="navlink" href="index.html">Calendars</a>
+      <a class="navlink" href="staff.html">Staff Members</a>
+    </nav>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.14);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:500;color:#fff">
+      <span style="width:7px;height:7px;border-radius:50%;background:#4ade80"></span><span data-user>Signed in</span>
+    </div>
+    <button type="button" data-signout hidden style="cursor:pointer;border:1.5px solid rgba(255,255,255,0.35);background:transparent;color:#fff;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px">Sign out</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px">
+    <div>
+      <div style="font-size:24px;font-weight:700;letter-spacing:-0.02em">Tasks</div>
+      <div style="font-size:13px;color:#6b7c7e;margin-top:4px">Booked services. Choose the days, and each day becomes an event linked to its task.</div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input id="search" class="inp" style="width:260px;max-width:100%" placeholder="Search task, booking or details…">
+      <button id="refresh" class="btn-ghost">Refresh</button>
+    </div>
+  </div>
+  <div id="tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px"></div>
+  <div id="notice"></div>
+  <div id="list" style="display:flex;flex-direction:column;gap:12px"></div>
+</div>
+
+<div id="modal-mount"></div>
+<div id="toast-mount"></div>
+
+<script>
+const API = '/.netlify/functions/airtable';
+const state = { tasks: [], loading: true, error: null, preview: false, tab: 'needs', query: '', open: new Set(), modal: null };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const todayISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+const fmtDay = iso => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : 'TBD';
+const fmtTime = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h >= 12 ? 'pm' : 'am'); };
+const isActive = e => !/^inactive$/i.test(e.status || '');
+
+function toast(msg) {
+  const m = document.getElementById('toast-mount');
+  m.innerHTML = '<div class="toast">' + esc(msg) + '</div>';
+  clearTimeout(toast.t); toast.t = setTimeout(() => { m.innerHTML = ''; }, 3600);
+}
+async function getJSON(url, init) {
+  const res = await fetch(url, init);
+  const raw = await res.text();
+  let data = {};
+  try { data = JSON.parse(raw); } catch (_) {}
+  if (res.status === 404) { const e = new Error('Not deployed'); e.notDeployed = true; throw e; }
+  if (!res.ok) throw new Error(data.error || raw.slice(0, 180) || res.status + ' ' + res.statusText);
+  return data;
+}
+
+function previewTasks() {
+  const ev = (id, date, staff, users) => ({ id, date, status: 'Active', start: '11:00', end: '13:00', limit: 40, users, brief: 'Bring 4 station kits.', calendarType: 'Special Events Calendar', staff });
+  return [
+    { id: 'recPreviewTask001', name: 'MS 137 - Slime Party', booking: 'MS 137 booking', details: 'Slime Party. 2 stations, per DOE period, 24 student(s).', created: '2026-12-07T10:00:00Z', events: [] },
+    { id: 'recPreviewTask002', name: 'PS 81Q - Pop-Up', booking: 'PS 81Q booking', details: 'Pop-Up visit. 4 stations, 45 min, 10 classroom(s).', created: '2026-12-05T10:00:00Z',
+      events: [ev('recPreviewEvt001', '2027-01-12', 2, 18), ev('recPreviewEvt002', '2027-01-14', 0, 6)] }
+  ];
+}
+
+async function load() {
+  state.loading = true; state.error = null; render();
+  try {
+    const d = await getJSON(API + '?resource=tasks');
+    state.tasks = d.tasks || []; state.preview = false;
+  } catch (err) {
+    if (err.notDeployed) { state.tasks = previewTasks(); state.preview = true; }
+    else state.error = err.message;
+  }
+  state.loading = false; render();
+}
+
+const activeDays = t => t.events.filter(isActive);
+const groupOf = t => {
+  const days = activeDays(t);
+  if (!days.length) return 'needs';
+  return days.some(e => !e.staff) ? 'staff' : 'ready';
+};
+
+function render() {
+  const list = document.getElementById('list'), note = document.getElementById('notice'), tabs = document.getElementById('tabs');
+  note.innerHTML = state.preview ? '<div style="background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:12px">Preview data. The live tasks load on the deployed Netlify site.</div>' : '';
+  if (state.loading) { tabs.innerHTML = ''; list.innerHTML = '<div style="padding:48px;text-align:center;color:#93a3a5;font-size:14px">Loading tasks from Airtable…</div>'; return; }
+  if (state.error) { tabs.innerHTML = ''; list.innerHTML = '<div style="background:#fff;border:1px solid #f0d6d6;border-radius:12px;padding:18px 20px;color:#a05252;font-size:14px">' + esc(state.error) + '</div>'; return; }
+
+  const count = g => state.tasks.filter(t => g === 'all' || groupOf(t) === g).length;
+  const TABS = [['needs', 'Needs dates'], ['staff', 'Needs staff'], ['ready', 'Ready'], ['all', 'All']];
+  tabs.innerHTML = TABS.map(([k, n]) => '<button class="tab' + (state.tab === k ? ' on' : '') + '" data-tab="' + k + '">' + n + ' · ' + count(k) + '</button>').join('');
+  tabs.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+
+  const q = state.query.trim().toLowerCase();
+  const shown = state.tasks.filter(t => (state.tab === 'all' || groupOf(t) === state.tab) &&
+    (!q || [t.name, t.booking, t.details].some(v => String(v).toLowerCase().includes(q))));
+  if (!shown.length) { list.innerHTML = '<div style="padding:40px;text-align:center;color:#93a3a5;font-size:14px;background:#fff;border:1px solid #e2eaea;border-radius:12px">No tasks here.</div>'; return; }
+
+  const PILL = { needs: ['Needs dates', '#fdf1e7', '#9a6234'], staff: ['Needs staff', '#fff4dc', '#8a6410'], ready: ['Ready', '#e7f6ec', '#1f6b3a'] };
+  list.innerHTML = shown.map(t => {
+    const g = groupOf(t), days = activeDays(t), p = PILL[g], open = state.open.has(t.id);
+    const cal = days[0] && window.calendarOf(days[0].calendarType);
+    const summary = days.length
+      ? days.length + ' event day' + (days.length === 1 ? '' : 's') + ' · ' + fmtDay(days[0].date) + (days.length > 1 ? ' to ' + fmtDay(days[days.length - 1].date) : '') +
+        ' · ' + days.filter(e => e.staff).length + ' of ' + days.length + ' staffed'
+      : 'No days chosen yet';
+    const rows = days.map(e => '<div class="day"><div style="font-weight:600">' + esc(fmtDay(e.date)) + '</div>' +
+      '<div style="font-family:\'DM Mono\',monospace;color:#3b4b4d">' + esc(fmtTime(e.start)) + (e.end ? ' to ' + esc(fmtTime(e.end)) : '') + '</div>' +
+      '<div style="color:#4d6265">' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up</div>' +
+      '<div><span class="pill" style="background:' + (e.staff ? '#eef2f7' : '#fdf1e7') + ';color:' + (e.staff ? '#4a5b73' : '#9a6234') + '">' + (e.staff ? e.staff + ' staff' : 'No staff') + '</span></div></div>').join('');
+    return '<div class="card"><div style="min-width:0">' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="pill" style="background:' + p[1] + ';color:' + p[2] + '">' + p[0] + '</span>' +
+        (cal ? '<span class="pill" style="background:' + cal.tint + ';color:' + cal.color + '">' + esc(cal.name) + '</span>' : '') +
+        (t.booking ? '<span style="font-size:12px;color:#6b7c7e">Booking: ' + esc(t.booking) + '</span>' : '') + '</div>' +
+      '<div style="font-size:16px;font-weight:600">' + esc(t.name) + '</div>' +
+      (t.details ? '<div style="font-size:13px;color:#4d6265;margin-top:4px;line-height:1.5">' + esc(t.details) + '</div>' : '') +
+      '<div style="font-size:13px;color:#6b7c7e;margin-top:8px">' + esc(summary) +
+        (days.length ? ' · <a href="#" data-toggle="' + t.id + '">' + (open ? 'Hide days' : 'Show days') + '</a>' : '') + '</div>' +
+      (open && days.length ? '<div class="days">' + rows + '</div>' : '') +
+      '</div><div style="display:flex;flex-direction:column;gap:8px">' +
+      '<button class="btn" data-schedule="' + t.id + '">' + (days.length ? 'Edit days' : 'Choose days') + '</button>' +
+      '</div></div>';
+  }).join('');
+  list.querySelectorAll('[data-toggle]').forEach(a => a.onclick = e => { e.preventDefault(); const id = a.dataset.toggle; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); });
+  list.querySelectorAll('[data-schedule]').forEach(b => b.onclick = () => openSchedule(state.tasks.find(t => t.id === b.dataset.schedule)));
+}
+
+// ---------- Choose days pop-up ----------
+function openSchedule(task) {
+  const days = activeDays(task), first = days[0] || {};
+  const today = todayISO();
+  state.modal = {
+    task, mode: 'weekly', busy: false, err: '',
+    dates: new Set(days.map(e => e.date).filter(Boolean)),
+    had: new Set(days.map(e => e.date).filter(Boolean)),
+    from: today, until: '', weekdays: new Set(),
+    pick: '',
+    start: first.start || '', end: first.end || '',
+    limit: first.limit ? String(first.limit) : '',
+    brief: first.brief || '',
+    calendar: (window.calendarOf(first.calendarType) || {}).value || ''
+  };
+  renderModal();
+}
+function closeModal() { state.modal = null; document.getElementById('modal-mount').innerHTML = ''; }
+
+function weeklyDates(m) {
+  if (!m.from || !m.until || !m.weekdays.size || m.until < m.from) return [];
+  const out = [], d = new Date(m.from + 'T12:00:00Z'), end = new Date(m.until + 'T12:00:00Z');
+  for (let i = 0; d <= end && i < 400; i++, d.setUTCDate(d.getUTCDate() + 1))
+    if (m.weekdays.has(d.getUTCDay())) out.push(d.toISOString().slice(0, 10));
+  return out;
+}
+
+function renderModal() {
+  const m = state.modal; if (!m) return;
+  const sorted = [...m.dates].sort();
+  const removed = [...m.had].filter(d => !m.dates.has(d)).sort();
+  const nNew = sorted.filter(d => !m.had.has(d)).length, nKeep = sorted.length - nNew;
+  const timesOk = m.start && m.end && m.end > m.start;
+  const canSave = !m.busy && timesOk && (sorted.length || removed.length) && /^\d*$/.test(m.limit);
+  const WD = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+  const plan = [nNew ? nNew + ' new event' + (nNew === 1 ? '' : 's') : '', nKeep ? nKeep + ' updated' : '', removed.length ? removed.length + ' set to Inactive' : ''].filter(Boolean).join(' · ');
+  const cals = window.SPLAT_CALENDARS || [];
+
+  const mount = document.getElementById('modal-mount');
+  mount.innerHTML = '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Choose days">' +
+    '<div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">' +
+      '<div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">' + (m.had.size ? 'Edit days' : 'Choose days') + '</div>' +
+      '<div style="font-size:17px;font-weight:600;line-height:1.35">' + esc(m.task.name) + '</div>' +
+      (m.task.details ? '<div style="font-size:13px;color:#4d6265;margin-top:6px;line-height:1.5;background:#f8fbfb;border-radius:8px;padding:8px 10px">' + esc(m.task.details) + '</div>' : '') +
+    '</div>' +
+    '<div style="padding:18px 26px;display:flex;flex-direction:column;gap:14px;overflow:auto">' +
+
+    '<div class="sec"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">' +
+      '<div><div style="font-size:15px;font-weight:600">Event days</div><div style="font-size:12px;color:#6b7c7e;margin-top:2px">Each day becomes its own event in Airtable, linked to this task.</div></div>' +
+      '<div class="seg"><button data-mode="weekly" class="' + (m.mode === 'weekly' ? 'on' : '') + '">Repeat weekly</button><button data-mode="pick" class="' + (m.mode === 'pick' ? 'on' : '') + '">Pick dates</button></div></div>' +
+      (m.mode === 'weekly'
+        ? '<div class="grid2"><label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">From</span><input class="inp" type="date" id="s-from" value="' + esc(m.from) + '"></label>' +
+          '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Until</span><input class="inp" type="date" id="s-until" value="' + esc(m.until) + '" min="' + esc(m.from) + '"></label></div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">' + WD.map(([n, l]) => '<label class="wd"><input type="checkbox" data-wd="' + n + '"' + (m.weekdays.has(n) ? ' checked' : '') + '>' + l + '</label>').join('') + '</div>' +
+          '<div><button class="btn-ghost" id="s-add-weekly"' + (weeklyDates(m).length ? '' : ' disabled style="opacity:0.5"') + '>Add ' + (weeklyDates(m).length || '') + ' day' + (weeklyDates(m).length === 1 ? '' : 's') + '</button></div>'
+        : '<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px"><span class="lbl">Date</span><input class="inp" type="date" id="s-pick" value="' + esc(m.pick) + '" min="' + esc(todayISO()) + '"></label>' +
+          '<button class="btn-ghost" id="s-add-pick"' + (m.pick ? '' : ' disabled style="opacity:0.5"') + '>Add day</button></div>') +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+        (sorted.length ? sorted.map(d => '<span class="chip' + (m.had.has(d) ? '' : ' new') + '">' + esc(fmtDay(d)) + '<button aria-label="Remove ' + esc(fmtDay(d)) + '" data-rm="' + d + '">×</button></span>').join('') : '<span style="font-size:13px;color:#93a3a5">No days yet.</span>') +
+        removed.map(d => '<span class="chip off" title="This event will be set to Inactive">' + esc(fmtDay(d)) + '<button aria-label="Bring back ' + esc(fmtDay(d)) + '" data-back="' + d + '" style="text-decoration:none">↺</button></span>').join('') +
+      '</div>' +
+      (sorted.length ? '<div><button class="btn-ghost" id="s-clear" style="font-size:12px;padding:6px 10px">Clear all</button></div>' : '') +
+    '</div>' +
+
+    '<div class="sec"><div><div style="font-size:15px;font-weight:600">Same for every day</div><div style="font-size:12px;color:#6b7c7e;margin-top:2px">Written to each event. You can still change one day later with Edit event.</div></div>' +
+      '<div class="grid2">' +
+        '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Starts</span><input class="inp" type="time" id="s-start" value="' + esc(m.start) + '"></label>' +
+        '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Ends</span><input class="inp" type="time" id="s-end" value="' + esc(m.end) + '"></label>' +
+        '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">User limit per day</span><input class="inp" inputmode="numeric" id="s-limit" placeholder="No limit" value="' + esc(m.limit) + '"></label>' +
+        '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Calendar</span><select class="inp" id="s-cal"><option value="">Not set</option>' +
+          cals.map(c => '<option value="' + esc(c.value) + '"' + (c.value === m.calendar ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
+      '</div>' +
+      (m.start && m.end && !timesOk ? '<div style="font-size:12px;color:#a05252">End time must be after the start time.</div>' : '') +
+      '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Event brief · sent in the invite</span><textarea class="inp" id="s-brief" rows="3" style="resize:vertical" placeholder="Optional. Empty keeps what the events already have.">' + esc(m.brief) + '</textarea></label>' +
+    '</div>' +
+
+    '<div style="font-size:13px;color:#a05252;line-height:1.5' + (m.err ? '' : ';display:none') + '">' + esc(m.err) + '</div>' +
+    '</div>' +
+    '<div style="padding:14px 26px 20px;border-top:1px solid #eef3f3;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+      '<div style="font-size:13px;color:#4d6265">' + esc(plan || 'Choose at least one day.') + '</div>' +
+      '<div style="display:flex;gap:10px"><button id="s-cancel" class="btn-ghost">Cancel</button>' +
+      '<button id="s-ok" class="btn" style="font-size:14px;padding:10px 20px"' + (canSave ? '' : ' disabled') + '>' + (m.busy ? 'Saving…' : 'Save to Airtable') + '</button></div>' +
+    '</div></div></div>';
+
+  const $ = s => mount.querySelector(s);
+  const keepFocus = (id, fn) => { const el = $(id); if (el) el.oninput = el.onchange = e => { fn(e.target.value); renderModal(); const n = $(id); if (n && e.type === 'input') { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (_) {} } }; };
+  mount.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { m.mode = b.dataset.mode; renderModal(); });
+  if ($('#s-from')) $('#s-from').onchange = e => { m.from = e.target.value; renderModal(); };
+  if ($('#s-until')) $('#s-until').onchange = e => { m.until = e.target.value; renderModal(); };
+  mount.querySelectorAll('[data-wd]').forEach(c => c.onchange = () => { const n = +c.dataset.wd; c.checked ? m.weekdays.add(n) : m.weekdays.delete(n); renderModal(); });
+  if ($('#s-add-weekly')) $('#s-add-weekly').onclick = () => { weeklyDates(m).forEach(d => m.dates.add(d)); renderModal(); };
+  if ($('#s-pick')) $('#s-pick').onchange = e => { m.pick = e.target.value; renderModal(); };
+  if ($('#s-add-pick')) $('#s-add-pick').onclick = () => { if (m.pick) { m.dates.add(m.pick); m.pick = ''; renderModal(); } };
+  mount.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { m.dates.delete(b.dataset.rm); renderModal(); });
+  mount.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { m.dates.add(b.dataset.back); renderModal(); });
+  if ($('#s-clear')) $('#s-clear').onclick = () => { m.dates.clear(); renderModal(); };
+  $('#s-start').onchange = e => { m.start = e.target.value; renderModal(); };
+  $('#s-end').onchange = e => { m.end = e.target.value; renderModal(); };
+  keepFocus('#s-limit', v => { m.limit = v.replace(/[^\d]/g, ''); });
+  $('#s-cal').onchange = e => { m.calendar = e.target.value; };
+  $('#s-brief').oninput = e => { m.brief = e.target.value; };
+  $('#s-cancel').onclick = closeModal;
+  mount.querySelector('.backdrop').onclick = e => { if (e.target.classList.contains('backdrop') && !m.busy) closeModal(); };
+  $('#s-ok').onclick = () => { if (canSave) save(); };
+}
+
+async function save() {
+  const m = state.modal;
+  if (state.preview) { m.err = 'Saving is disabled in preview mode.'; renderModal(); return; }
+  m.busy = true; m.err = ''; renderModal();
+  try {
+    const r = await getJSON(API + '?resource=task-schedule', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ taskId: m.task.id, dates: [...m.dates], start: m.start, end: m.end,
+        limit: m.limit === '' ? null : Number(m.limit), brief: m.brief, calendarType: m.calendar || '' })
+    });
+    closeModal();
+    toast([r.created ? r.created + ' event' + (r.created === 1 ? '' : 's') + ' created' : '', r.updated ? r.updated + ' updated' : '',
+      r.deactivated ? r.deactivated + ' set to Inactive' : ''].filter(Boolean).join(', ') || 'Saved');
+    load();
+  } catch (err) {
+    m.busy = false; m.err = 'Could not save: ' + err.message; renderModal();
+  }
+}
+
+document.getElementById('search').oninput = e => { state.query = e.target.value; render(); };
+document.getElementById('refresh').onclick = () => { if (!state.loading) load(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modal && !state.modal.busy) closeModal(); });
+load();
+</script>
+</body>
+</html>
