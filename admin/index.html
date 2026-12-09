@@ -1224,10 +1224,12 @@ function renderEditEvent() {
   m.dateIds.forEach(id => { const iso = isoOf.get(id) || ''; const k = iso || id; if (!chosenDays.has(k)) chosenDays.set(k, { id, iso }); });
   const chosen = [...chosenDays.values()].sort((a, b) => (a.iso || '9999').localeCompare(b.iso || '9999'));
   const chosenIsos = new Set(m.dateIds.map(id => isoOf.get(id)).filter(Boolean));
+  // Events made from a Task (Pop-Up, Slime Party) get their days on the Tasks page. Others, like Residencies, keep the picker.
+  const datesEditable = !e.fromTask;
   const chips = chosen.length
     ? chosen.map(d => {
         const past = d.iso && d.iso < todayIso;
-        return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:999px;font-size:12px;font-weight:600;${past ? 'background:#eef1f1;color:#5f7275' : 'background:#e4f4f7;color:#0d5f71'}">${esc(d.iso ? fmtDate(d.iso) : 'Unknown date')}${past ? ' · past' : ''}<button type="button" data-undate="${esc(d.id)}" aria-label="Remove ${esc(d.iso ? fmtDate(d.iso) : 'date')}" style="cursor:pointer;border:none;background:rgba(13,113,134,0.12);color:inherit;width:20px;height:20px;border-radius:50%;font-size:13px;line-height:1;padding:0">×</button></span>`;
+        return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;${past ? 'background:#eef1f1;color:#5f7275' : 'background:#e4f4f7;color:#0d5f71'}">${esc(d.iso ? fmtDate(d.iso) : 'Unknown date')}${past ? ' · past' : ''}${datesEditable ? `<button type="button" data-undate="${esc(d.id)}" aria-label="Remove ${esc(d.iso ? fmtDate(d.iso) : 'date')}" style="cursor:pointer;border:none;background:rgba(13,113,134,0.12);color:inherit;width:20px;height:20px;border-radius:50%;font-size:13px;line-height:1;padding:0;margin-right:-4px">×</button>` : ''}</span>`;
       }).join('')
     : '<span style="font-size:13px;color:#6b7c7e">No dates linked yet.</span>';
   let picker = '';
@@ -1273,10 +1275,10 @@ function renderEditEvent() {
     </div>
     <div style="padding:20px 26px;display:flex;flex-direction:column;gap:14px">
       <section class="ee-sec">
-        ${secHead(ICON_DATES, 'Dates · ' + m.dateIds.length, 'Linked records from the Airtable “Date” field. Pick from today on.')}
+        ${secHead(ICON_DATES, 'Dates · ' + chosen.length, datesEditable ? 'Linked records from the Airtable “Date” field. Pick from today on.' : 'This event comes from a task. Change its days on the Tasks page.')}
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${chips}</div>
-        <div><button type="button" id="ee-dates" class="btn-ghost" style="font-size:13px;padding:8px 14px" aria-expanded="${m.dateOpen}">${m.dateOpen ? 'Done' : '+ Add dates'}</button></div>
-        ${picker}
+        ${datesEditable ? `<div><button type="button" id="ee-dates" class="btn-ghost" style="font-size:13px;padding:8px 14px" aria-expanded="${m.dateOpen}">${m.dateOpen ? 'Done' : '+ Add dates'}</button></div>
+        ${picker}` : '<div><a href="tasks.html" style="font-size:13px;font-weight:600">Open Tasks →</a></div>'}
       </section>
 
       <section class="ee-sec">
@@ -1341,7 +1343,8 @@ function renderEditEvent() {
   // Dates picker
   const pick = mount.querySelector('#ee-pick');
   if (pick) { pick.scrollTop = m.pickScroll || 0; pick.onscroll = () => { m.pickScroll = pick.scrollTop; }; }
-  mount.querySelector('#ee-dates').onclick = () => { m.dateOpen = !m.dateOpen; m.pickScroll = 0; renderEditEvent(); };
+  const datesBtn = mount.querySelector('#ee-dates');
+  if (datesBtn) datesBtn.onclick = () => { m.dateOpen = !m.dateOpen; m.pickScroll = 0; renderEditEvent(); };
   // Ticking a day adds its record; unticking or × removes every linked record of that day.
   const dropDay = id => { const iso = isoOf.get(id); m.dateIds = m.dateIds.filter(x => x !== id && !(iso && isoOf.get(x) === iso)); };
   mount.querySelectorAll('[data-date-id]').forEach(cb => {
