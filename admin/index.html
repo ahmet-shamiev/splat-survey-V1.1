@@ -1176,7 +1176,7 @@ const STATUS_HELP = {
 let DATE_OPTIONS = null;   // [{ id, iso }] date records from today on, loaded once
 let DATE_OPTIONS_ERR = '';
 async function openEditEvent(e) {
-  state.editEvent = { e, status: e.status || 'Active', limit: Number(e.limit) || 0, dateIds: [...(e.dateIds || [])], dateOpen: false, busy: false, err: '' };
+  state.editEvent = { e, status: e.status || 'Active', limit: Number(e.limit) || 0, dateIds: [...(e.dateIds || [])], start: e.start || '', end: e.end || '', dateOpen: false, busy: false, err: '' };
   renderEditEvent();
   if (!DATE_OPTIONS) {
     getJSON(API + '?resource=date-options')
@@ -1192,6 +1192,7 @@ async function openEditEvent(e) {
 }
 // Section header used in the Edit event pop-up: icon, title, one-line hint, optional tag on the right.
 const ICON_DATES = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
+const ICON_TIME = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
 const ICON_STATUS = '<path d="M4 21V4h11l-1.5 4L15 12H4"/>';
 const ICON_LIMIT = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 8v6M14 11h6"/>';
 const ICON_USERS = '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>';
@@ -1249,8 +1250,11 @@ function renderEditEvent() {
     }
   }
 
+  const timeChanged = m.start !== (e.start || '') || m.end !== (e.end || '');
+  const timesBad = (m.start && !m.end) || (!m.start && m.end) || (m.start && m.end && m.end <= m.start);
   const changes = [];
-  if (datesChanged) changes.push('Dates → ' + m.dateIds.length);
+  if (datesChanged) changes.push('Date → ' + (chosen[0] && chosen[0].iso ? fmtDate(chosen[0].iso) : 'none'));
+  if (timeChanged) changes.push('Time → ' + (m.start ? m.start + '–' + m.end : 'none'));
   if (m.status !== startStatus) changes.push('Status → ' + m.status);
   if (m.limit !== startLimit) changes.push('Limit → ' + (m.limit || 'none'));
   const preview = slotsPill({ usersCount: signed, signedEmails: emails, limit: m.limit });
@@ -1275,10 +1279,20 @@ function renderEditEvent() {
     </div>
     <div style="padding:20px 26px;display:flex;flex-direction:column;gap:14px">
       <section class="ee-sec">
-        ${secHead(ICON_DATES, 'Dates · ' + chosen.length, datesEditable ? 'Linked records from the Airtable “Date” field. Pick from today on.' : 'This event comes from a task. Change its days on the Tasks page.')}
+        ${secHead(ICON_DATES, 'Date', datesEditable ? 'One day per event, from the Airtable “Date” field. Pick from today on.' : 'This event comes from a task. Change its days on the Tasks page.')}
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${chips}</div>
-        ${datesEditable ? `<div><button type="button" id="ee-dates" class="btn-ghost" style="font-size:13px;padding:8px 14px" aria-expanded="${m.dateOpen}">${m.dateOpen ? 'Done' : '+ Add dates'}</button></div>
+        ${chosen.length > 1 ? '<div style="background:#fff8ef;border:1px solid #f1dcc2;border-radius:10px;padding:10px 12px;font-size:13px;color:#7a4a1c;line-height:1.5">This event has ' + chosen.length + ' dates. An event can have one date only' + (datesEditable ? ': pick one below and it replaces them all.' : '.') + '</div>' : ''}
+        ${datesEditable ? `<div><button type="button" id="ee-dates" class="btn-ghost" style="font-size:13px;padding:8px 14px" aria-expanded="${m.dateOpen}">${m.dateOpen ? 'Close' : chosen.length ? 'Change date' : '+ Add date'}</button></div>
         ${picker}` : '<div><a href="tasks.html" style="font-size:13px;font-weight:600">Open Tasks →</a></div>'}
+      </section>
+
+      <section class="ee-sec">
+        ${secHead(ICON_TIME, 'Time', 'Saved to “Event Start Time” and “Event End Time”. New York time.')}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#93a3a5">Starts</span><input type="time" data-time="start" value="${esc(m.start)}" style="padding:10px 12px;font-size:14px;border:1.5px solid #dde5e6;border-radius:10px;font-family:inherit;color:#1e2a2c"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#93a3a5">Ends</span><input type="time" data-time="end" value="${esc(m.end)}" style="padding:10px 12px;font-size:14px;border:1.5px solid #dde5e6;border-radius:10px;font-family:inherit;color:#1e2a2c"></label>
+        </div>
+        ${timesBad ? '<div style="font-size:13px;color:#a05252">' + (m.start && m.end ? 'End time must be after the start time.' : 'Set both the start and the end time.') + '</div>' : ''}
       </section>
 
       <section class="ee-sec">
@@ -1350,9 +1364,13 @@ function renderEditEvent() {
   mount.querySelectorAll('[data-date-id]').forEach(cb => {
     cb.onchange = () => {
       const id = cb.dataset.dateId;
-      if (cb.checked) m.dateIds = [...m.dateIds, id]; else dropDay(id);
+      // One date per event: picking a day replaces the current one.
+      if (cb.checked) { m.dateIds = [id]; m.dateOpen = false; } else dropDay(id);
       m.err = ''; renderEditEvent();
     };
+  });
+  mount.querySelectorAll('[data-time]').forEach(inp => {
+    inp.onchange = () => { m[inp.dataset.time] = inp.value; m.err = ''; renderEditEvent(); };
   });
   mount.querySelectorAll('[data-undate]').forEach(b => {
     b.onclick = () => { dropDay(b.dataset.undate); m.err = ''; renderEditEvent(); };
@@ -1367,14 +1385,21 @@ function renderEditEvent() {
   mount.querySelector('.backdrop').onclick = ev2 => { if (ev2.target.classList.contains('backdrop')) closeEditEvent(); };
   mount.querySelector('#ee-ok').onclick = async () => {
     if (!changes.length || m.busy) return;
+    if (timesBad) { m.err = 'Fix the time first.'; renderEditEvent(); return; }
+    if (datesChanged && m.dateIds.length > 1) { m.err = 'Pick one date only.'; renderEditEvent(); return; }
     m.busy = true; m.err = ''; renderEditEvent();
     const body = { eventId: e.id };
     if (m.status !== startStatus) body.status = m.status;
     if (m.limit !== startLimit) body.limit = m.limit || null;
     if (datesChanged) body.dateIds = m.dateIds;
+    // A new date moves the stored start / end too, so the time is sent with it.
+    if ((timeChanged || datesChanged) && (m.start || timeChanged)) {
+      body.start = m.start; body.end = m.end;
+      body.dateIso = (chosen[0] && chosen[0].iso) || e.date || '';
+    }
     try {
       await getJSON(API + '?resource=event-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      e.status = m.status; e.limit = m.limit;
+      e.status = m.status; e.limit = m.limit; e.start = m.start; e.end = m.end;
       if (datesChanged) {
         e.dateIds = [...m.dateIds];
         e.dates = e.dateIds.map(id => isoOf.get(id) || '');
