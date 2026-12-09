@@ -95,11 +95,15 @@ async function getEvents() {
   const qs = 'filterByFormula=' + encodeURIComponent('{Status}="Active"') + '&pageSize=100';
   // Second read in string format, only for "Calendar Type", so a linked record or a
   // select both come back as the calendar's name. If the field is missing, types stay ''.
-  const [recs, calRecs] = await Promise.all([
+  const [recs, calRecs, timeRecs] = await Promise.all([
     listAll(T_EVENTS, qs),
     listAll(T_EVENTS, qs + '&cellFormat=string&timeZone=America%2FNew_York&userLocale=en-us&fields%5B%5D=' + encodeURIComponent('Calendar Type'))
-      .catch(err => { console.error('[events calendar type]', err.message); return []; })
+      .catch(err => { console.error('[events calendar type]', err.message); return []; }),
+    // Third read, only for the start / end time, as New York wall time ("1/7/2027 3:00pm" or "3:00pm").
+    listAll(T_EVENTS, qs + STR + '&fields%5B%5D=' + encodeURIComponent(EVENT_START) + '&fields%5B%5D=' + encodeURIComponent(EVENT_END))
+      .catch(err => { console.error('[events times]', err.message); return []; })
   ]);
+  const timeOf = new Map(timeRecs.map(r => [r.id, { start: hhmm(r.fields[EVENT_START]), end: hhmm(r.fields[EVENT_END]) }]));
   const calOf = new Map(calRecs.map(r => [r.id, String(r.fields['Calendar Type'] || '').split(',')[0].trim()]));
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 1);
@@ -118,6 +122,8 @@ async function getEvents() {
       guideUrl: String(f(r, 'Glance') || '').trim(),
       type: '',
       calendarType: calOf.get(r.id) || '',
+      start: (timeOf.get(r.id) || {}).start || '',
+      end: (timeOf.get(r.id) || {}).end || '',
       slots: Number(f(r, 'Available Slots')) || 0,
       limit: Number(f(r, 'Event Users Limit')) || 0,
       signed: Number(f(r, 'SIGNED')) || 0,
@@ -332,7 +338,7 @@ async function getDateOptions() {
 // Save Status, "Event Users Limit" and/or linked Dates from the "Edit event" pop-up.
 // limit: a whole number, or null / 0 for no limit.
 async function updateEventSettings(payload) {
-  const { eventId, status, limit, dateIds } = payload;
+  const { eventId, status, limit, dateIds, start, end, dateIso } = payload;
   if (!eventId) throw Object.assign(new Error('eventId is required'), { status: 400 });
   const fields = {};
   if (status !== undefined) {
@@ -347,13 +353,28 @@ async function updateEventSettings(payload) {
   if (dateIds !== undefined) {
     if (!Array.isArray(dateIds) || dateIds.some(id => !/^rec[A-Za-z0-9]{14}$/.test(String(id))))
       throw Object.assign(new Error('dateIds must be a list of record ids'), { status: 400 });
+    if (dateIds.length > 1) throw Object.assign(new Error('An event can have one date only'), { status: 400 });
     fields[EVENT_DATE_LINK] = [...new Set(dateIds)];
+  }
+  // Start / end time ('15:00', or '' to clear). Date-time fields need the event's day, sent as dateIso.
+  if (start !== undefined || end !== undefined) {
+    const s = hhmm(start), e = hhmm(end);
+    if ((s && !e) || (!s && e)) throw Object.assign(new Error('Set both the start and the end time, or neither'), { status: 400 });
+    if (s && e <= s) throw Object.assign(new Error('End time must be after the start time'), { status: 400 });
+    const shape = await taskShape();
+    const needsDay = t => t === 'dateTime' || t === 'date';
+    if (s && (needsDay(shape.startType) || needsDay(shape.endType)) && !/^\d{4}-\d{2}-\d{2}$/.test(String(dateIso || '')))
+      throw Object.assign(new Error('Choose the date first, then the time'), { status: 400 });
+    fields[EVENT_START] = s ? timeValue(shape.startType, dateIso, s) : null;
+    fields[EVENT_END] = e ? timeValue(shape.endType, dateIso, e) : null;
   }
   if (!Object.keys(fields).length) return { ok: true };
   try {
     const res = await at(api(T_EVENTS) + '/' + eventId, { method: 'PATCH', body: JSON.stringify({ fields, typecast: true }) });
     return { ok: true, status: flat(res.fields['Status']), limit: Number(flat(res.fields['Event Users Limit'])) || 0 };
   } catch (e) {
+    if (e.status === 422 && EVENT_START in fields)
+      throw Object.assign(new Error('Airtable refused the time. Check that "' + EVENT_START + '" and "' + EVENT_END + '" are editable fields, not formulas. (' + e.message + ')'), { status: 422 });
     if (e.status === 422 && 'Event Users Limit' in fields)
       throw Object.assign(new Error('Airtable refused the change. If "Event Users Limit" is a formula or lookup field, it cannot be edited from the portal. (' + e.message + ')'), { status: 422 });
     throw e;
