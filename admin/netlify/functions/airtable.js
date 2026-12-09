@@ -126,6 +126,8 @@ async function getEvents() {
       // Emails of people who signed up (lookup from the Events Survey table).
       signedEmails: [...new Set([].concat(r.fields['Email (from Events Survey)'] || [])
         .map(v => flat(v).trim()).filter(Boolean))],
+      // Events made from a Task get their days on the Tasks page, so Edit event hides "+ Add dates".
+      fromTask: [].concat(r.fields[EVENT_TASK_LINK] || []).length > 0,
       // Linked Date records (ids) and their dates, in the same order.
       dateIds: [].concat(r.fields[EVENT_DATE_LINK] || []).filter(x => typeof x === 'string'),
       dates: [].concat(r.fields['M/DD/YYYY (from Date)'] || []).map(toISO)
