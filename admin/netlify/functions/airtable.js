@@ -632,6 +632,8 @@ const EVENT_TASK_LINK = process.env.AIRTABLE_EVENT_TASK_FIELD || 'Task';
 const EVENT_BOOKING_LINK = process.env.AIRTABLE_EVENT_BOOKING_FIELD || 'Booking';
 const EVENT_START = process.env.AIRTABLE_EVENT_START_FIELD || 'Event Start Time';
 const EVENT_END = process.env.AIRTABLE_EVENT_END_FIELD || 'Event End Time';
+// Category written on every event made from a Task (Task => Events flow only).
+const TASK_EVENT_CATEGORY = process.env.AIRTABLE_TASK_EVENT_CATEGORY || 'Pop-Up';
 const STR = '&cellFormat=string&timeZone=America%2FNew_York&userLocale=en-us';
 
 let metaCache = null;
@@ -644,7 +646,7 @@ const findTable = (meta, name) => (meta.tables || []).find(x => x.id === name ||
 
 // Names of the Tasks primary field and of its link to Bookings (the same table Events."Booking" links to).
 async function taskShape() {
-  const out = { primary: null, booking: 'Booking', startType: 'singleLineText', endType: 'singleLineText' };
+  const out = { primary: null, booking: 'Booking', startType: 'singleLineText', endType: 'singleLineText', categoryType: 'singleSelect' };
   try {
     const meta = await baseMeta();
     const t = findTable(meta, T_TASKS), ev = findTable(meta, T_EVENTS);
@@ -656,6 +658,8 @@ async function taskShape() {
     const st = ev && ev.fields.find(x => x.name === EVENT_START), en = ev && ev.fields.find(x => x.name === EVENT_END);
     if (st) out.startType = st.type;
     if (en) out.endType = en.type;
+    const cat = ev && ev.fields.find(x => x.name === 'Category');
+    if (cat) out.categoryType = cat.type;
   } catch (e) { /* no schema scope: defaults above */ }
   return out;
 }
@@ -787,7 +791,9 @@ async function scheduleTask(p) {
     [EVENT_START]: null, [EVENT_END]: null,
     'Event Users Limit': limit || null,
     'Status': 'Active',
-    [EVENT_TASK_LINK]: [p.taskId]
+    [EVENT_TASK_LINK]: [p.taskId],
+    // A multi-select or linked Category needs a list; a single select or text needs the plain name.
+    'Category': ['multipleSelects', 'multipleRecordLinks'].includes(shape.categoryType) ? [TASK_EVENT_CATEGORY] : TASK_EVENT_CATEGORY
   };
   if (bookingIds.length) common[EVENT_BOOKING_LINK] = bookingIds;
   if (String(p.brief || '').trim()) common[BRIEF_FIELD] = String(p.brief);
@@ -817,7 +823,7 @@ async function scheduleTask(p) {
     return { ok: true, created: created.length, updated: updated.length, deactivated: deactivated.length };
   } catch (e) {
     if (e.status === 422)
-      throw Object.assign(new Error('Airtable refused the change: ' + e.message + '. Check that "' + EVENT_START + '", "' + EVENT_END + '", "Event Users Limit" and "' + BRIEF_FIELD + '" are editable fields, not formulas.'), { status: 422 });
+      throw Object.assign(new Error('Airtable refused the change: ' + e.message + '. Check that "' + EVENT_START + '", "' + EVENT_END + '", "Category", "Event Users Limit" and "' + BRIEF_FIELD + '" are editable fields, not formulas.'), { status: 422 });
     throw e;
   }
 }
