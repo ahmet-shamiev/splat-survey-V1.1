@@ -31,6 +31,8 @@ exports.handler = async function(event, context) {
     status:      'Status',
     notes:       'Notes',
     time:        'Event Time',
+    startTime:   'Event Start Time',
+    endTime:     'Event End Time',
     adminNotes:  'Admin Notes',
     slots:       'Available Slots',
     recordId:    'Record ID',
@@ -85,6 +87,21 @@ exports.handler = async function(event, context) {
           .replace(/\n{3,}/g, '\n\n')
           .trim();
 
+
+        // Format a time value: ISO date-time -> "9:00 AM" (New York time); plain text is kept as is
+        const fmtTime = v => {
+          const t = String(unwrap(v) || '').trim();
+          if(!t) return '';
+          if(/^\d{4}-\d{2}-\d{2}T/.test(t)){
+            const d = new Date(t);
+            if(!isNaN(d)) return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
+          }
+          return t;
+        };
+        const tStart = fmtTime(f[FIELD_MAP.startTime]);
+        const tEnd   = fmtTime(f[FIELD_MAP.endTime]);
+        const timeLabel = (tStart && tEnd) ? (tStart + ' - ' + tEnd) : (tStart || tEnd || unwrap(f[FIELD_MAP.time]));
+
         allRecords.push({
           id:      r.id,
           name:    unwrap(f[FIELD_MAP.name]),
@@ -92,7 +109,9 @@ exports.handler = async function(event, context) {
           section: unwrap(f[FIELD_MAP.category]),
           desc:    cleanText(unwrap(f[FIELD_MAP.description])),
           notes:   cleanText(unwrap(f[FIELD_MAP.notes])),
-          time:    unwrap(f[FIELD_MAP.time]),
+          time:    timeLabel,
+          startTime: tStart,
+          endTime:   tEnd,
           adminNotes: cleanText(unwrap(f[FIELD_MAP.adminNotes])),
           slots:      unwrap(f[FIELD_MAP.slots]),
           recordId:   unwrap(f[FIELD_MAP.recordId]),
