@@ -16,10 +16,16 @@ const api = (table, qs) =>
   'https://api.airtable.com/v0/' + BASE + '/' + encodeURIComponent(table) + (qs ? '?' + qs : '');
 
 async function at(url, init) {
-  const res = await fetch(url, {
+  const send = () => fetch(url, {
     ...init,
     headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json', ...(init && init.headers) }
   });
+  // Airtable sometimes answers 429 or 5xx for a moment: wait and try twice more before giving up.
+  let res = await send();
+  for (let i = 0; i < 2 && (res.status === 429 || res.status >= 500); i++) {
+    await new Promise(r => setTimeout(r, 700 * (i + 1)));
+    res = await send();
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = new Error((body.error && (body.error.message || body.error.type)) || res.statusText);
@@ -113,6 +119,7 @@ async function getEvents() {
     .filter(categoryAllowed)
     .map(r => ({
       id: r.id,
+      created: r.createdTime,
       title: f(r, 'Junction Record') || '—',
       date: isoDate(r),
       address: f(r, 'School Address (f)') || '',
@@ -145,7 +152,12 @@ async function getEvents() {
     })
     // Events with no date yet are kept (they show under "No date yet"); dated ones from yesterday on.
     .filter(e => !e.date || new Date(e.date + 'T12:00:00') >= cutoff)
-    .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+    // Dated events soonest first; events with no date (TBD) after them, newest created first.
+    .sort((a, b) => {
+      if (a.date && b.date) return a.date.localeCompare(b.date);
+      if (a.date || b.date) return a.date ? -1 : 1;
+      return String(b.created || '').localeCompare(String(a.created || ''));
+    });
 }
 
 async function getStaff() {
