@@ -3,88 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SplatLab Admin · Tasks</title>
+<title>Splat Lab Admin · Tasks</title>
 <script src="auth-guard.js"></script>
 <script src="calendars.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: #f4f7f7; font-family: 'DM Sans', sans-serif; color: #1e2a2c; }
-  a { color: #0d7d94; } a:hover { color: #095a6c; }
-  input, select, button, textarea { font-family: 'DM Sans', sans-serif; }
-  :focus-visible { outline: 2px solid #22b8cf; outline-offset: 2px; }
-  .topbar { background:#0d7186; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; position:sticky; top:0; z-index:40; }
+  body { margin: 0; background: #F8FAFC; font-family: 'Nunito', sans-serif; color: #0F172A; }
+  a { color: #0B7A75; } a:hover { color: #08605C; }
+  input, select, button, textarea { font-family: 'Nunito', sans-serif; }
+  :focus-visible { outline: 2px solid #0B7A75; outline-offset: 2px; }
+  .topbar { background:#0B7A75; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; position:sticky; top:0; z-index:40; }
   .navlink { font-size:13px; font-weight:600; color:rgba(255,255,255,0.8); text-decoration:none; padding:7px 12px; border-radius:8px; }
   .navlink:hover { color:#fff; background:rgba(255,255,255,0.12); }
   .navlink.on { color:#fff; background:rgba(255,255,255,0.2); }
   .wrap { max-width:1180px; margin:0 auto; padding:28px 24px 96px; }
-  .btn { white-space:nowrap; cursor:pointer; border:none; background:#0d7d94; color:#fff; font-size:13px; font-weight:600; padding:10px 16px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
-  .btn:hover { background:#0a6376; }
+  .btn { white-space:nowrap; cursor:pointer; border:none; background:#0B7A75; color:#fff; font-size:13px; font-weight:600; padding:10px 16px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+  .btn:hover { background:#08605C; }
   .btn[disabled] { opacity:0.45; cursor:default; }
-  .btn-ghost { white-space:nowrap; cursor:pointer; border:1.5px solid #dde5e6; background:#fff; color:#4d6265; font-size:13px; font-weight:600; padding:9px 14px; border-radius:10px; }
-  .btn-ghost:hover { border-color:#b9cbcd; }
-  .inp { padding:10px 12px; font-size:14px; border:1.5px solid #dde5e6; border-radius:10px; background:#fff; color:#1e2a2c; outline:none; width:100%; }
-  .inp:focus { border-color:#22b8cf; }
-  .lbl { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#93a3a5; }
-  .tab { cursor:pointer; border:1.5px solid #dde5e6; background:#fff; color:#4d6265; font-size:13px; font-weight:600; padding:7px 13px; border-radius:999px; }
-  .tab.on { border-color:#0d7d94; background:#e3f4f7; color:#0d5f71; }
-  .card { background:#fff; border:1px solid #e2eaea; border-radius:12px; padding:18px 20px; display:grid; grid-template-columns:minmax(0,1fr) 170px; gap:18px; align-items:start; }
-  .pill { display:inline-block; font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; }
-  .days { margin-top:12px; border:1px solid #eef3f3; border-radius:10px; overflow:hidden; }
-  .day { display:grid; grid-template-columns:150px 130px minmax(0,1fr) 110px; gap:12px; padding:9px 12px; font-size:13px; border-top:1px solid #eef3f3; align-items:center; }
+  .btn-ghost { white-space:nowrap; cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; font-size:13px; font-weight:600; padding:9px 14px; border-radius:6px; }
+  .btn-ghost:hover { border-color:#CBD5E1; }
+  .inp { padding:10px 12px; font-size:14px; border:1px solid #E2E8F0; border-radius:6px; background:#fff; color:#0F172A; outline:none; width:100%; }
+  .inp:focus { border-color:#0B7A75; }
+  .lbl { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#64748B; }
+  .tab { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; font-size:13px; font-weight:600; padding:7px 13px; border-radius:4px; }
+  .tab.on { border-color:#0B7A75; background:#E9FDFC; color:#08605C; }
+  .card { background:#fff; border:1px solid #E2E8F0; border-radius:8px; padding:18px 20px; display:grid; grid-template-columns:minmax(0,1fr) 170px; gap:18px; align-items:start; }
+  .pill { display:inline-block; font-size:12px; font-weight:600; padding:3px 10px; border-radius:4px; }
+  .days { margin-top:12px; border:1px solid #F1F5F9; border-radius:6px; overflow:hidden; }
+  .day { display:grid; grid-template-columns:150px 130px minmax(0,1fr) 110px; gap:12px; padding:9px 12px; font-size:13px; border-top:1px solid #F1F5F9; align-items:center; }
   .day:first-child { border-top:none; }
   .backdrop { position:fixed; inset:0; background:rgba(16,38,42,0.45); display:flex; align-items:center; justify-content:center; padding:24px; z-index:60; }
-  .modal { background:#fff; border-radius:14px; width:100%; max-width:760px; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
-  .sec { border:1px solid #e2eaea; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:12px; }
-  .seg { display:inline-flex; border:1.5px solid #dde5e6; border-radius:10px; overflow:hidden; }
-  .seg button { cursor:pointer; border:none; background:#fff; color:#4d6265; font-size:13px; font-weight:600; padding:8px 14px; }
-  .seg button.on { background:#e3f4f7; color:#0d5f71; }
-  .seg button + button { border-left:1.5px solid #dde5e6; }
-  .wd { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:6px 10px; border:1.5px solid #dde5e6; border-radius:999px; cursor:pointer; }
-  .wd:has(input:checked) { border-color:#22b8cf; background:#e3f4f7; color:#0d5f71; font-weight:600; }
-  .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:5px 6px 5px 11px; border-radius:999px; background:#e3f4f7; color:#0d5f71; }
+  .modal { background:#fff; border-radius:8px; width:100%; max-width:760px; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
+  .sec { border:1px solid #E2E8F0; border-radius:8px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .seg { display:inline-flex; border:1px solid #E2E8F0; border-radius:6px; overflow:hidden; }
+  .seg button { cursor:pointer; border:none; background:#fff; color:#475569; font-size:13px; font-weight:600; padding:8px 14px; }
+  .seg button.on { background:#E9FDFC; color:#08605C; }
+  .seg button + button { border-left:1.5px solid #E2E8F0; }
+  .wd { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:6px 10px; border:1px solid #E2E8F0; border-radius:4px; cursor:pointer; }
+  .wd:has(input:checked) { border-color:#0B7A75; background:#E9FDFC; color:#08605C; font-weight:600; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:5px 6px 5px 11px; border-radius:4px; background:#E9FDFC; color:#08605C; }
   .chip.new { background:#e7f6ec; color:#1f6b3a; }
   .chip button { cursor:pointer; border:none; background:rgba(0,0,0,0.06); color:inherit; width:20px; height:20px; border-radius:50%; font-size:13px; line-height:1; }
   .chip.off { background:#f7eded; color:#a05252; text-decoration:line-through; }
   .grid2 { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; }
-  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#10343b; color:#fff; padding:14px 20px; border-radius:12px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#0F172A; color:#fff; padding:14px 20px; border-radius:8px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
   @media (max-width: 720px) {
     .topbar { padding:12px 16px; }
     .wrap { padding:20px 16px 80px; }
     .card { grid-template-columns:1fr; }
     .day { grid-template-columns:1fr 1fr; }
     .backdrop { padding:0; align-items:flex-end; }
-    .modal { max-height:96vh; border-radius:14px 14px 0 0; }
+    .modal { max-height:96vh; border-radius:8px 14px 0 0; }
   }
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<div class="topbar">
-  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <div style="font-size:17px;font-weight:700;color:#fff;letter-spacing:-0.01em">SplatLab · Event Survey</div>
-    <div style="font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.16);padding:3px 8px;border-radius:4px">Admin</div>
-    <nav style="display:flex;gap:4px">
-      <a class="navlink on" href="tasks.html">Tasks</a>
-      <a class="navlink" href="index.html">Calendars</a>
-      <a class="navlink" href="staff.html">Staff Members</a>
-    </nav>
-  </div>
-  <div style="display:flex;align-items:center;gap:8px">
-    <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.14);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:500;color:#fff">
-      <span style="width:7px;height:7px;border-radius:50%;background:#4ade80"></span><span data-user>Signed in</span>
-    </div>
-    <button type="button" data-signout hidden style="cursor:pointer;border:1.5px solid rgba(255,255,255,0.35);background:transparent;color:#fff;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px">Sign out</button>
-  </div>
-</div>
+<aside class="side" aria-label="Main">
+  <a class="side-brand" href="index.html"><img src="splat-mark.png" alt=""><b>Splat Lab</b><span>ADMIN</span></a>
+  <a class="side-cta" href="https://airtable.com/appJQfkR5k7lLG0hY/pagAYgaJ2uqxc44RW/form" target="_blank" rel="noopener" title="Opens the Airtable booking form in a new tab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Booking Form<span class="ext"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span></a>
+  <nav>
+    <div class="side-lbl">Workspace</div>
+    <a href="tasks.html" data-nav="tasks.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>Tasks</a>
+    <a href="index.html" data-nav="index.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Calendars</a>
+    <a class="sub" href="index.html?cal=special-events" data-nav="cal-special-events"><span class="sw" style="background:#2563EB"></span>Special Events</a>
+    <a class="sub" href="index.html?cal=after-school" data-nav="cal-after-school"><span class="sw" style="background:#C2410C"></span>After School</a>
+    <a class="sub" href="index.html?cal=sdw" data-nav="cal-sdw"><span class="sw" style="background:#15803D"></span>SDW</a>
+    <a class="sub" href="index.html?cal=ops" data-nav="cal-ops"><span class="sw" style="background:#475569"></span>OPS</a>
+    <div class="side-lbl">Team</div>
+    <a href="staff.html" data-nav="staff.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Staff Members</a>
+  </nav>
+  <div class="side-user"><span class="dot"></span><span data-user>Signed in</span><button type="button" data-signout hidden>Sign out</button></div>
+</aside>
+<script>(function () {
+  var q = new URLSearchParams(location.search).get('cal');
+  var page = location.pathname.split('/').pop() || 'index.html';
+  var key = q ? 'cal-' + q : page;
+  document.querySelectorAll('.side [data-nav]').forEach(function (a) {
+    var on = a.getAttribute('data-nav') === key;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page');
+  });
+  document.body.classList.add('has-side');
+})();</script>
 
 <div class="wrap">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px">
     <div>
-      <div style="font-size:24px;font-weight:700;letter-spacing:-0.02em">Tasks</div>
-      <div style="font-size:13px;color:#6b7c7e;margin-top:4px">Booked services. Choose the days, and each day becomes an event linked to its task.</div>
+      <div style="font-family:'Fredoka',sans-serif;font-size:24px;font-weight:600">Tasks</div>
+      <div style="font-size:13px;color:#64748B;margin-top:4px">Booked services. Choose the days, and each day becomes an event linked to its task.</div>
     </div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <input id="search" class="inp" style="width:260px;max-width:100%" placeholder="Search task, booking or details…">
@@ -153,9 +164,9 @@ const groupOf = t => {
 
 function render() {
   const list = document.getElementById('list'), note = document.getElementById('notice'), tabs = document.getElementById('tabs');
-  note.innerHTML = state.preview ? '<div style="background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:12px">Preview data. The live tasks load on the deployed Netlify site.</div>' : '';
-  if (state.loading) { tabs.innerHTML = ''; list.innerHTML = '<div style="padding:48px;text-align:center;color:#93a3a5;font-size:14px">Loading tasks from Airtable…</div>'; return; }
-  if (state.error) { tabs.innerHTML = ''; list.innerHTML = '<div style="background:#fff;border:1px solid #f0d6d6;border-radius:12px;padding:18px 20px;color:#a05252;font-size:14px">' + esc(state.error) + '</div>'; return; }
+  note.innerHTML = state.preview ? '<div style="background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:6px;padding:10px 14px;font-size:13px;margin-bottom:12px">Preview data. The live tasks load on the deployed Netlify site.</div>' : '';
+  if (state.loading) { tabs.innerHTML = ''; list.innerHTML = '<div style="padding:48px;text-align:center;color:#64748B;font-size:14px">Loading tasks from Airtable…</div>'; return; }
+  if (state.error) { tabs.innerHTML = ''; list.innerHTML = '<div style="background:#fff;border:1px solid #f0d6d6;border-radius:8px;padding:18px 20px;color:#a05252;font-size:14px">' + esc(state.error) + '</div>'; return; }
 
   const count = g => state.tasks.filter(t => g === 'all' || groupOf(t) === g).length;
   const TABS = [['needs', 'Needs dates'], ['staff', 'Needs staff'], ['ready', 'Ready'], ['all', 'All']];
@@ -165,7 +176,7 @@ function render() {
   const q = state.query.trim().toLowerCase();
   const shown = state.tasks.filter(t => (state.tab === 'all' || groupOf(t) === state.tab) &&
     (!q || [t.name, t.booking, t.details].some(v => String(v).toLowerCase().includes(q))));
-  if (!shown.length) { list.innerHTML = '<div style="padding:40px;text-align:center;color:#93a3a5;font-size:14px;background:#fff;border:1px solid #e2eaea;border-radius:12px">No tasks here.</div>'; return; }
+  if (!shown.length) { list.innerHTML = '<div style="padding:40px;text-align:center;color:#64748B;font-size:14px;background:#fff;border:1px solid #E2E8F0;border-radius:8px">No tasks here.</div>'; return; }
 
   const PILL = { needs: ['Needs dates', '#fdf1e7', '#9a6234'], staff: ['Needs staff', '#fff4dc', '#8a6410'], ready: ['Ready', '#e7f6ec', '#1f6b3a'] };
   list.innerHTML = shown.map(t => {
@@ -176,16 +187,16 @@ function render() {
         ' · ' + days.filter(e => e.staff).length + ' of ' + days.length + ' staffed'
       : 'No days chosen yet';
     const rows = days.map(e => '<div class="day"><div style="font-weight:600">' + esc(fmtDay(e.date)) + '</div>' +
-      '<div style="font-family:\'DM Mono\',monospace;color:#3b4b4d">' + esc(fmtTime(e.start)) + (e.end ? ' to ' + esc(fmtTime(e.end)) : '') + '</div>' +
-      '<div style="color:#4d6265">' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up</div>' +
+      '<div style="font-family:\'DM Mono\',monospace;color:#475569">' + esc(fmtTime(e.start)) + (e.end ? ' to ' + esc(fmtTime(e.end)) : '') + '</div>' +
+      '<div style="color:#475569">' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up</div>' +
       '<div><span class="pill" style="background:' + (e.staff ? '#eef2f7' : '#fdf1e7') + ';color:' + (e.staff ? '#4a5b73' : '#9a6234') + '">' + (e.staff ? e.staff + ' staff' : 'No staff') + '</span></div></div>').join('');
     return '<div class="card"><div style="min-width:0">' +
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="pill" style="background:' + p[1] + ';color:' + p[2] + '">' + p[0] + '</span>' +
         (cal ? '<span class="pill" style="background:' + cal.tint + ';color:' + cal.color + '">' + esc(cal.name) + '</span>' : '') +
-        (t.booking ? '<span style="font-size:12px;color:#6b7c7e">Booking: ' + esc(t.booking) + '</span>' : '') + '</div>' +
+        (t.booking ? '<span style="font-size:12px;color:#64748B">Booking: ' + esc(t.booking) + '</span>' : '') + '</div>' +
       '<div style="font-size:16px;font-weight:600">' + esc(t.name) + '</div>' +
-      (t.details ? '<div style="font-size:13px;color:#4d6265;margin-top:4px;line-height:1.5">' + esc(t.details) + '</div>' : '') +
-      '<div style="font-size:13px;color:#6b7c7e;margin-top:8px">' + esc(summary) +
+      (t.details ? '<div style="font-size:13px;color:#475569;margin-top:4px;line-height:1.5">' + esc(t.details) + '</div>' : '') +
+      '<div style="font-size:13px;color:#64748B;margin-top:8px">' + esc(summary) +
         (days.length ? ' · <a href="#" data-toggle="' + t.id + '">' + (open ? 'Hide days' : 'Show days') + '</a>' : '') + '</div>' +
       (open && days.length ? '<div class="days">' + rows + '</div>' : '') +
       '</div><div style="display:flex;flex-direction:column;gap:8px">' +
@@ -236,15 +247,15 @@ function renderModal() {
 
   const mount = document.getElementById('modal-mount');
   mount.innerHTML = '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Choose days">' +
-    '<div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">' +
+    '<div style="padding:22px 26px 16px;border-bottom:1px solid #F1F5F9">' +
       '<div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">' + (m.had.size ? 'Edit days' : 'Choose days') + '</div>' +
       '<div style="font-size:17px;font-weight:600;line-height:1.35">' + esc(m.task.name) + '</div>' +
-      (m.task.details ? '<div style="font-size:13px;color:#4d6265;margin-top:6px;line-height:1.5;background:#f8fbfb;border-radius:8px;padding:8px 10px">' + esc(m.task.details) + '</div>' : '') +
+      (m.task.details ? '<div style="font-size:13px;color:#475569;margin-top:6px;line-height:1.5;background:#F8FAFC;border-radius:8px;padding:8px 10px">' + esc(m.task.details) + '</div>' : '') +
     '</div>' +
     '<div style="padding:18px 26px;display:flex;flex-direction:column;gap:14px;overflow:auto">' +
 
     '<div class="sec"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">' +
-      '<div><div style="font-size:15px;font-weight:600">Event days</div><div style="font-size:12px;color:#6b7c7e;margin-top:2px">Each day becomes its own event in Airtable, linked to this task.</div></div>' +
+      '<div><div style="font-size:15px;font-weight:600">Event days</div><div style="font-size:12px;color:#64748B;margin-top:2px">Each day becomes its own event in Airtable, linked to this task.</div></div>' +
       '<div class="seg"><button data-mode="weekly" class="' + (m.mode === 'weekly' ? 'on' : '') + '">Repeat weekly</button><button data-mode="pick" class="' + (m.mode === 'pick' ? 'on' : '') + '">Pick dates</button></div></div>' +
       (m.mode === 'weekly'
         ? '<div class="grid2"><label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">From</span><input class="inp" type="date" id="s-from" value="' + esc(m.from) + '"></label>' +
@@ -254,13 +265,13 @@ function renderModal() {
         : '<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:180px"><span class="lbl">Date</span><input class="inp" type="date" id="s-pick" value="' + esc(m.pick) + '" min="' + esc(todayISO()) + '"></label>' +
           '<button class="btn-ghost" id="s-add-pick"' + (m.pick ? '' : ' disabled style="opacity:0.5"') + '>Add day</button></div>') +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
-        (sorted.length ? sorted.map(d => '<span class="chip' + (m.had.has(d) ? '' : ' new') + '">' + esc(fmtDay(d)) + '<button aria-label="Remove ' + esc(fmtDay(d)) + '" data-rm="' + d + '">×</button></span>').join('') : '<span style="font-size:13px;color:#93a3a5">No days yet.</span>') +
+        (sorted.length ? sorted.map(d => '<span class="chip' + (m.had.has(d) ? '' : ' new') + '">' + esc(fmtDay(d)) + '<button aria-label="Remove ' + esc(fmtDay(d)) + '" data-rm="' + d + '">×</button></span>').join('') : '<span style="font-size:13px;color:#64748B">No days yet.</span>') +
         removed.map(d => '<span class="chip off" title="This event will be set to Inactive">' + esc(fmtDay(d)) + '<button aria-label="Bring back ' + esc(fmtDay(d)) + '" data-back="' + d + '" style="text-decoration:none">↺</button></span>').join('') +
       '</div>' +
       (sorted.length ? '<div><button class="btn-ghost" id="s-clear" style="font-size:12px;padding:6px 10px">Clear all</button></div>' : '') +
     '</div>' +
 
-    '<div class="sec"><div><div style="font-size:15px;font-weight:600">Same for every day</div><div style="font-size:12px;color:#6b7c7e;margin-top:2px">Written to each event. You can still change one day later with Edit event.</div></div>' +
+    '<div class="sec"><div><div style="font-size:15px;font-weight:600">Same for every day</div><div style="font-size:12px;color:#64748B;margin-top:2px">Written to each event. You can still change one day later with Edit event.</div></div>' +
       '<div class="grid2">' +
         '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Starts</span><input class="inp" type="time" id="s-start" value="' + esc(m.start) + '"></label>' +
         '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Ends</span><input class="inp" type="time" id="s-end" value="' + esc(m.end) + '"></label>' +
@@ -274,8 +285,8 @@ function renderModal() {
 
     '<div style="font-size:13px;color:#a05252;line-height:1.5' + (m.err ? '' : ';display:none') + '">' + esc(m.err) + '</div>' +
     '</div>' +
-    '<div style="padding:14px 26px 20px;border-top:1px solid #eef3f3;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
-      '<div style="font-size:13px;color:#4d6265">' + esc(plan || 'Choose at least one day.') + '</div>' +
+    '<div style="padding:14px 26px 20px;border-top:1px solid #F1F5F9;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+      '<div style="font-size:13px;color:#475569">' + esc(plan || 'Choose at least one day.') + '</div>' +
       '<div style="display:flex;gap:10px"><button id="s-cancel" class="btn-ghost">Cancel</button>' +
       '<button id="s-ok" class="btn" style="font-size:14px;padding:10px 20px"' + (canSave ? '' : ' disabled') + '>' + (m.busy ? 'Saving…' : 'Save to Airtable') + '</button></div>' +
     '</div></div></div>';

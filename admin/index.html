@@ -3,41 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SplatLab Admin — Calendars</title>
+<title>Splat Lab Admin — Calendars</title>
 <script src="auth-guard.js"></script>
 <script src="calendars.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; background: #f4f7f7; font-family: 'DM Sans', sans-serif; color: #1e2a2c; }
-  a { color: #0d7d94; } a:hover { color: #095a6c; }
-  input, select, button { font-family: 'DM Sans', sans-serif; }
-  :focus-visible { outline: 2px solid #22b8cf; outline-offset: 2px; }
-  .topbar { background:#0d7186; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:40; }
+  body { margin: 0; background: #F8FAFC; font-family: 'Nunito', sans-serif; color: #0F172A; }
+  a { color: #0B7A75; } a:hover { color: #08605C; }
+  input, select, button { font-family: 'Nunito', sans-serif; }
+  :focus-visible { outline: 2px solid #0B7A75; outline-offset: 2px; }
+  .topbar { background:#0B7A75; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:40; }
   .wrap { max-width:1180px; margin:0 auto; padding:28px 24px 96px; }
-  .card { background:#fff; border:1px solid #e2eaea; border-radius:12px; padding:18px 20px; display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
-  .pill { font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; }
-  .btn { white-space:nowrap; cursor:pointer; border:none; background:#0d7d94; color:#fff; font-size:13px; font-weight:600; padding:10px 16px; border-radius:10px; display:inline-flex; align-items:center; gap:8px; }
-  .btn:hover { background:#0a6376; }
-  .btn-ghost { cursor:pointer; border:1.5px solid #dde5e6; background:#fff; color:#4d6265; font-size:14px; font-weight:600; padding:10px 18px; border-radius:10px; }
-  .inp { padding:10px 12px; font-size:14px; border:1.5px solid #dde5e6; border-radius:10px; background:#fff; color:#1e2a2c; outline:none; width:100%; }
+  .card { background:#fff; border:1px solid #E2E8F0; border-radius:8px; padding:18px 20px; display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  .pill { font-size:12px; font-weight:600; padding:4px 10px; border-radius:4px; }
+  .btn { white-space:nowrap; cursor:pointer; border:none; background:#0B7A75; color:#fff; font-size:13px; font-weight:600; padding:10px 16px; border-radius:6px; display:inline-flex; align-items:center; gap:8px; }
+  .btn:hover { background:#08605C; }
+  .btn-ghost { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; font-size:14px; font-weight:600; padding:10px 18px; border-radius:6px; }
+  .inp { padding:10px 12px; font-size:14px; border:1px solid #E2E8F0; border-radius:6px; background:#fff; color:#0F172A; outline:none; width:100%; }
   .row { display:grid; grid-template-columns:minmax(160px,1fr) 140px 140px 170px 96px 34px; gap:12px; align-items:center; }
-  .tg { display:flex; align-items:center; gap:3px; border:1.5px solid #dde5e6; border-radius:10px; background:#fff; padding:3px 5px; }
-  .tg select { border:none; background:transparent; outline:none; font-size:13px; font-family:'DM Mono',monospace; color:#1e2a2c; padding:5px 1px; cursor:pointer; -webkit-appearance:none; appearance:none; text-align:center; text-align-last:center; }
-  .tg .sep { font-size:13px; color:#93a3a5; font-family:'DM Mono',monospace; }
-  .tg .ap { font-family:'DM Sans',sans-serif; font-weight:600; color:#0d7186; margin-left:2px; }
-  .tg:focus-within { border-color:#22b8cf; }
+  .tg { display:flex; align-items:center; gap:3px; border:1px solid #E2E8F0; border-radius:6px; background:#fff; padding:3px 5px; }
+  .tg select { border:none; background:transparent; outline:none; font-size:13px; font-family:'JetBrains Mono',monospace; color:#0F172A; padding:5px 1px; cursor:pointer; -webkit-appearance:none; appearance:none; text-align:center; text-align-last:center; }
+  .tg .sep { font-size:13px; color:#64748B; font-family:'JetBrains Mono',monospace; }
+  .tg .ap { font-family:'Nunito',sans-serif; font-weight:600; color:#0B7A75; margin-left:2px; }
+  .tg:focus-within { border-color:#0B7A75; }
   .backdrop { position:fixed; inset:0; background:rgba(16,38,42,0.45); display:flex; align-items:center; justify-content:center; padding:24px; z-index:60; }
-  .modal { background:#fff; border-radius:14px; width:100%; max-width:900px; max-height:88vh; overflow:auto; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
-  .lbl { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#93a3a5; }
+  .modal { background:#fff; border-radius:8px; width:100%; max-width:900px; max-height:88vh; overflow:auto; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
+  .lbl { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#64748B; }
   .navlink { font-size:13px; font-weight:600; color:rgba(255,255,255,0.8); text-decoration:none; padding:7px 12px; border-radius:8px; }
   .navlink:hover { color:#fff; background:rgba(255,255,255,0.12); }
   .navlink.on { color:#fff; background:rgba(255,255,255,0.2); }
-  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#10343b; color:#fff; padding:14px 20px; border-radius:12px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
-  .crumb { font-size:13px; font-weight:600; color:#0d7186; text-decoration:none; display:inline-flex; align-items:center; gap:6px; margin-bottom:10px; }
-  .crumb:hover { color:#095a6c; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#0F172A; color:#fff; padding:14px 20px; border-radius:8px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
+  .crumb { font-size:13px; font-weight:600; color:#0B7A75; text-decoration:none; display:inline-flex; align-items:center; gap:6px; margin-bottom:10px; }
+  .crumb:hover { color:#08605C; }
   .cal-dot { width:12px; height:12px; border-radius:4px; flex:none; }
   [hidden] { display:none !important; }
   /* Event card action buttons: one column, all the same width */
@@ -45,25 +45,25 @@
   .ev-actions > button { width:100%; justify-content:center; text-align:center; font-size:13px !important; padding:9px 14px !important; }
   .ev-actions .cal-pick { width:100%; }
   /* Edit event pop-up sections */
-  .ee-sec { border:1px solid #e2eaea; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:14px; background:#fff; }
-  .ee-ro { background:#f7fafa; border-color:#e9eeee; }
+  .ee-sec { border:1px solid #E2E8F0; border-radius:8px; padding:16px; display:flex; flex-direction:column; gap:14px; background:#fff; }
+  .ee-ro { background:#F8FAFC; border-color:#E2E8F0; }
   /* Dashboard cards (index.html without ?cal) */
   .cal-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:18px; margin-bottom:36px; }
-  .cal { position:relative; display:flex; flex-direction:column; gap:16px; background:#fff; border:1px solid #e2eaea; border-top:5px solid var(--c); border-radius:16px; padding:20px 22px; text-decoration:none; color:#1e2a2c; min-height:236px; transition:transform .12s ease, box-shadow .12s ease; }
-  .cal:hover { transform:translateY(-2px); box-shadow:0 14px 34px rgba(16,38,42,0.12); color:#1e2a2c; }
+  .cal { position:relative; display:flex; flex-direction:column; gap:16px; background:#fff; border:1px solid #E2E8F0; border-top:5px solid var(--c); border-radius:8px; padding:20px 22px; text-decoration:none; color:#0F172A; min-height:236px; transition:transform .12s ease, box-shadow .12s ease; }
+  .cal:hover { transform:translateY(-2px); box-shadow:0 14px 34px rgba(16,38,42,0.12); color:#0F172A; }
   .cal-head { display:flex; align-items:center; gap:12px; }
-  .cal-ico { width:42px; height:42px; border-radius:12px; background:var(--t); color:var(--c); display:flex; align-items:center; justify-content:center; flex:none; }
+  .cal-ico { width:42px; height:42px; border-radius:8px; background:var(--t); color:var(--c); display:flex; align-items:center; justify-content:center; flex:none; }
   .cal-name { font-size:19px; font-weight:700; letter-spacing:-0.01em; }
-  .cal-desc { font-size:13px; color:#5f7275; margin-top:2px; line-height:1.4; }
+  .cal-desc { font-size:13px; color:#64748B; margin-top:2px; line-height:1.4; }
   .cal-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .cal-stat { background:#f7fafa; border:1px solid #eef3f3; border-radius:10px; padding:10px 12px; }
+  .cal-stat { background:#F8FAFC; border:1px solid #F1F5F9; border-radius:6px; padding:10px 12px; }
   .cal-stat b { display:block; font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
-  .cal-stat span { font-size:12px; color:#5f7275; }
+  .cal-stat span { font-size:12px; color:#64748B; }
   .cal-stat.warn b { color:#a04f12; }
-  .cal-foot { margin-top:auto; display:flex; justify-content:space-between; gap:10px; font-size:13px; color:#5f7275; }
+  .cal-foot { margin-top:auto; display:flex; justify-content:space-between; gap:10px; font-size:13px; color:#64748B; }
   .cal-go { font-weight:700; color:var(--c); white-space:nowrap; }
   .cal-pick { display:flex; flex-direction:column; gap:5px; width:220px; }
-  .cal-pick select { padding:9px 10px; font-size:13px; border:1.5px solid #e2a35c; background:#fff8ef; border-radius:10px; color:#1e2a2c; font-family:inherit; }
+  .cal-pick select { padding:9px 10px; font-size:13px; border:1px solid #e2a35c; background:#fff8ef; border-radius:6px; color:#0F172A; font-family:inherit; }
   @media (prefers-reduced-motion: reduce) { .cal { transition:none; } .cal:hover { transform:none; } }
   @media (max-width: 760px) {
     #list div[style*="grid-template-columns:150px"] { grid-template-columns:1fr auto !important; gap:6px 12px !important; padding:12px 16px !important; }
@@ -80,35 +80,46 @@
     .modal { max-height:94vh; }
   }
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<div class="topbar">
-  <div style="display:flex;align-items:center;gap:12px">
-    <div style="font-size:17px;font-weight:700;color:#fff;letter-spacing:-0.01em">SplatLab · Event Survey</div>
-    <div style="font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.16);padding:3px 8px;border-radius:4px">Admin</div>
-    <nav style="display:flex;gap:4px;margin-left:12px">
-      <a class="navlink" href="tasks.html">Tasks</a>
-      <a class="navlink on" href="index.html">Calendars</a>
-      <a class="navlink" href="staff.html">Staff Members</a>
-    </nav>
-  </div>
-  <div style="display:flex;align-items:center;gap:8px">
-    <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.14);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:500;color:#fff">
-      <span style="width:7px;height:7px;border-radius:50%;background:#4ade80"></span><span data-user>Signed in</span>
-    </div>
-    <button type="button" data-signout hidden style="cursor:pointer;border:1.5px solid rgba(255,255,255,0.35);background:transparent;color:#fff;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px">Sign out</button>
-  </div>
-</div>
+<aside class="side" aria-label="Main">
+  <a class="side-brand" href="index.html"><img src="splat-mark.png" alt=""><b>Splat Lab</b><span>ADMIN</span></a>
+  <a class="side-cta" href="https://airtable.com/appJQfkR5k7lLG0hY/pagAYgaJ2uqxc44RW/form" target="_blank" rel="noopener" title="Opens the Airtable booking form in a new tab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Booking Form<span class="ext"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span></a>
+  <nav>
+    <div class="side-lbl">Workspace</div>
+    <a href="tasks.html" data-nav="tasks.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>Tasks</a>
+    <a href="index.html" data-nav="index.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Calendars</a>
+    <a class="sub" href="index.html?cal=special-events" data-nav="cal-special-events"><span class="sw" style="background:#2563EB"></span>Special Events</a>
+    <a class="sub" href="index.html?cal=after-school" data-nav="cal-after-school"><span class="sw" style="background:#C2410C"></span>After School</a>
+    <a class="sub" href="index.html?cal=sdw" data-nav="cal-sdw"><span class="sw" style="background:#15803D"></span>SDW</a>
+    <a class="sub" href="index.html?cal=ops" data-nav="cal-ops"><span class="sw" style="background:#475569"></span>OPS</a>
+    <div class="side-lbl">Team</div>
+    <a href="staff.html" data-nav="staff.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Staff Members</a>
+  </nav>
+  <div class="side-user"><span class="dot"></span><span data-user>Signed in</span><button type="button" data-signout hidden>Sign out</button></div>
+</aside>
+<script>(function () {
+  var q = new URLSearchParams(location.search).get('cal');
+  var page = location.pathname.split('/').pop() || 'index.html';
+  var key = q ? 'cal-' + q : page;
+  document.querySelectorAll('.side [data-nav]').forEach(function (a) {
+    var on = a.getAttribute('data-nav') === key;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page');
+  });
+  document.body.classList.add('has-side');
+})();</script>
 
 <div class="wrap">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px">
     <div>
       <a class="crumb" id="crumb" href="index.html">← All calendars</a>
       <div style="display:flex;align-items:center;gap:10px">
-        <span id="page-dot" class="cal-dot" style="background:#0d7186" aria-hidden="true"></span>
-        <div id="page-title" style="font-size:24px;font-weight:700;letter-spacing:-0.02em">Events &amp; staffing</div>
+        <span id="page-dot" class="cal-dot" style="background:#0B7A75" aria-hidden="true"></span>
+        <div id="page-title" style="font-family:'Fredoka',sans-serif;font-size:24px;font-weight:600">Events &amp; staffing</div>
       </div>
-      <div id="summary" style="font-size:13px;color:#6b7c7e;margin-top:4px">Loading…</div>
+      <div id="summary" style="font-size:13px;color:#64748B;margin-top:4px">Loading…</div>
     </div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <input id="search" class="inp" style="width:280px" placeholder="Search school, type, staff or date…">
@@ -142,7 +153,7 @@ const OFFICE_CAL = 'OPS Calendar';
 const PAGE_KEY = new URLSearchParams(location.search).get('cal') || '';
 const IS_DASH = !PAGE_KEY;
 const PAGE = (IS_DASH || PAGE_KEY === 'none')
-  ? { key: 'none', name: IS_DASH ? 'Calendars' : 'No calendar type', calendar: '', color: '#6b7c7e' }
+  ? { key: 'none', name: IS_DASH ? 'Calendars' : 'No calendar type', calendar: '', color: '#64748B' }
   : SPLAT_CALENDARS.find(c => c.key === PAGE_KEY);
 if (!PAGE) location.replace('index.html');
 const IS_OPS = !!PAGE && PAGE.key === 'ops';
@@ -202,8 +213,8 @@ function renderDash() {
   const count = state.events.length;
   mount.innerHTML = `<div class="cal-grid">${cards}</div>
     <div style="margin-bottom:14px">
-      <div style="font-size:18px;font-weight:700;letter-spacing:-0.01em">Not on a calendar yet</div>
-      <div style="font-size:13px;color:#5f7275;margin-top:4px">${loading ? 'Loading…' : count ? count + ' active event' + (count > 1 ? 's have' : ' has') + ' no Calendar Type. Choose one to move the event to its calendar.' : 'Every active event has a calendar type.'}</div>
+      <div style="font-family:'Fredoka',sans-serif;font-size:18px;font-weight:600">Not on a calendar yet</div>
+      <div style="font-size:13px;color:#64748B;margin-top:4px">${loading ? 'Loading…' : count ? count + ' active event' + (count > 1 ? 's have' : ' has') + ' no Calendar Type. Choose one to move the event to its calendar.' : 'Every active event has a calendar type.'}</div>
     </div>`;
 }
 
@@ -332,8 +343,8 @@ function render() {
   if (state.loading || state.error) {
     document.getElementById('summary').textContent = state.error ? 'Could not load Airtable data' : 'Loading from Airtable…';
     root0.innerHTML = state.error
-      ? '<div style="background:#fff;border:1px solid #f0d8d0;border-radius:12px;padding:40px 24px;text-align:center"><div style="font-size:15px;font-weight:600;color:#a05252;margin-bottom:6px">Could not load Airtable data</div><div style="font-size:13px;color:#6b7c7e;line-height:1.6;max-width:520px;margin:0 auto">' + esc(state.error) + '</div><button id="retry" class="btn" style="margin-top:16px">Retry</button></div>'
-      : '<div style="background:#fff;border:1px dashed #d5e0e1;border-radius:12px;padding:56px 20px;text-align:center;color:#93a3a5;font-size:14px">Loading events and staff…</div>';
+      ? '<div style="background:#fff;border:1px solid #f0d8d0;border-radius:8px;padding:40px 24px;text-align:center"><div style="font-size:15px;font-weight:600;color:#a05252;margin-bottom:6px">Could not load Airtable data</div><div style="font-size:13px;color:#64748B;line-height:1.6;max-width:520px;margin:0 auto">' + esc(state.error) + '</div><button id="retry" class="btn" style="margin-top:16px">Retry</button></div>'
+      : '<div style="background:#fff;border:1px dashed #E2E8F0;border-radius:8px;padding:56px 20px;text-align:center;color:#64748B;font-size:14px">Loading events and staff…</div>';
     const rb = document.getElementById('retry');
     if (rb) rb.onclick = loadData;
     return;
@@ -360,13 +371,13 @@ function render() {
 
   const root = document.getElementById('list');
   const emptyMsg = !state.events.length && UNTYPED ? 'Every active event has a calendar type.' : 'No events match this search.';
-  root.innerHTML = groups.length ? '' : '<div style="background:#fff;border:1px dashed #d5e0e1;border-radius:12px;padding:' + (IS_DASH ? '32px' : '56px') + ' 20px;text-align:center;color:#6b7c7e;font-size:14px">' + emptyMsg + '</div>';
+  root.innerHTML = groups.length ? '' : '<div style="background:#fff;border:1px dashed #E2E8F0;border-radius:8px;padding:' + (IS_DASH ? '32px' : '56px') + ' 20px;text-align:center;color:#64748B;font-size:14px">' + emptyMsg + '</div>';
   const officeSec = IS_OPS ? renderOfficeSection(q) : null;
   if (officeSec) root.prepend(officeSec);
 
   groups.forEach(g => {
     const sec = el('<div style="margin-bottom:28px"></div>');
-    sec.appendChild(el('<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><div style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#6b7c7e;white-space:nowrap">' + esc(g.label) + '</div><div style="flex:1;height:1px;background:#e2eaea"></div></div>'));
+    sec.appendChild(el('<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><div style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#64748B;white-space:nowrap">' + esc(g.label) + '</div><div style="flex:1;height:1px;background:#E2E8F0"></div></div>'));
     const stack = el('<div style="display:flex;flex-direction:column;gap:12px"></div>');
 
     g.events.forEach(e => {
@@ -376,14 +387,14 @@ function render() {
       card.appendChild(el(`
         <div style="flex:1;min-width:260px">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-            <div style="font-size:13px;font-weight:600;color:#0d7d94;font-family:'DM Mono',monospace">${esc(fmtDate(e.date))}</div>
-            ${(e.dateIds || []).length > 1 ? '<div style="font-size:12px;color:#5f7275">+' + ((e.dateIds || []).length - 1) + ' more date' + ((e.dateIds || []).length > 2 ? 's' : '') + '</div>' : ''}
+            <div style="font-size:13px;font-weight:600;color:#0B7A75;font-family:'JetBrains Mono',monospace">${esc(fmtDate(e.date))}</div>
+            ${(e.dateIds || []).length > 1 ? '<div style="font-size:12px;color:#64748B">+' + ((e.dateIds || []).length - 1) + ' more date' + ((e.dateIds || []).length > 2 ? 's' : '') + '</div>' : ''}
             <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:#e4f7ec;color:#2f7a52">Active</div>
           </div>
           <div style="font-size:16px;font-weight:600;line-height:1.35;letter-spacing:-0.01em">${esc(e.title)}</div>
-          <div style="font-size:13px;color:#6b7c7e;margin-top:4px">${esc(meta)}</div>
+          <div style="font-size:13px;color:#64748B;margin-top:4px">${esc(meta)}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-            <div class="pill" style="${slotsPill(e).full ? 'color:#9a3b2c;background:#fbeae6' : 'color:#0d7186;background:#e4f4f7'}">${slotsPill(e).text}</div>
+            <div class="pill" style="${slotsPill(e).full ? 'color:#9a3b2c;background:#fbeae6' : 'color:#0B7A75;background:#E9FDFC'}">${slotsPill(e).text}</div>
             <div class="pill" style="background:${e.assignments.length ? '#eaf1ff' : '#fdf1e7'};color:${e.assignments.length ? '#2d5099' : '#9a6234'}">${e.assignments.length ? e.assignments.length + ' staff · ' + Math.floor(totalMin/60) + 'h ' + String(totalMin%60).padStart(2,'0') + 'm assigned' : 'No staff assigned'}</div>
           </div>
         </div>`));
@@ -408,17 +419,17 @@ function render() {
       card.appendChild(actions);
 
       if (e.open) {
-        const panel = el(`<div style="width:100%;border-top:1px solid #eef3f3;padding-top:14px;display:flex;flex-direction:column;gap:10px">
+        const panel = el(`<div style="width:100%;border-top:1px solid #F1F5F9;padding-top:14px;display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap">
             <div class="lbl">Task description summary — sent in the invite</div>
-            <div style="font-size:12px;color:#93a3a5">Edits go into the invite; save to write them back to Airtable.</div>
+            <div style="font-size:12px;color:#64748B">Edits go into the invite; save to write them back to Airtable.</div>
           </div>
-          <textarea data-brief rows="8" placeholder="Contact details, schedule at a glance, dates, links… plain text, line breaks are kept." style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:13px;line-height:1.6;font-family:inherit;border:1.5px solid #dde5e6;border-radius:10px;background:#fff;color:#1e2a2c;outline:none;resize:vertical"></textarea>
+          <textarea data-brief rows="8" placeholder="Contact details, schedule at a glance, dates, links… plain text, line breaks are kept." style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:13px;line-height:1.6;font-family:inherit;border:1px solid #E2E8F0;border-radius:6px;background:#fff;color:#0F172A;outline:none;resize:vertical"></textarea>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             ${e.guideUrl
-              ? `<a href="${esc(e.guideUrl)}" target="_blank" rel="noopener" style="font-size:13px;font-weight:600;color:#0d7186">Glance</a>
+              ? `<a href="${esc(e.guideUrl)}" target="_blank" rel="noopener" style="font-size:13px;font-weight:600;color:#0B7A75">Glance</a>
                  <span class="pill" style="font-size:11px;border-radius:4px;background:${/drive\.google\.com|docs\.google\.com/.test(e.guideUrl) ? '#e4f7ec;color:#2f7a52' : '#fdf1e7;color:#9a6234'}">${/drive\.google\.com|docs\.google\.com/.test(e.guideUrl) ? 'Attaches to invite' : 'Not a Drive link — sent as a link only'}</span>`
-              : '<span style="font-size:13px;color:#93a3a5">No Project Guide URL on this record</span>'}
+              : '<span style="font-size:13px;color:#64748B">No Project Guide URL on this record</span>'}
           </div>
           <div style="display:flex;gap:10px;align-items:center">
             <button data-save class="btn" style="font-size:12px;padding:8px 14px;opacity:${e.briefDirty ? 1 : 0.4};pointer-events:${e.briefDirty ? 'auto' : 'none'}">Save to Airtable</button>
@@ -463,13 +474,13 @@ function render() {
       }
 
       if (e.assignments.length) {
-        const block = el('<div style="width:100%;border-top:1px solid #eef3f3;padding-top:14px;display:flex;flex-direction:column;gap:8px"><div class="lbl">Assigned staff</div></div>');
+        const block = el('<div style="width:100%;border-top:1px solid #F1F5F9;padding-top:14px;display:flex;flex-direction:column;gap:8px"><div class="lbl">Assigned staff</div></div>');
         e.assignments.forEach((a, i) => {
-          const r = el(`<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#f7fafa;border:1px solid #e9f0f0;border-radius:10px;padding:10px 14px">
+          const r = el(`<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#F8FAFC;border:1px solid #e9f0f0;border-radius:6px;padding:10px 14px">
             <div style="font-size:14px;font-weight:600;min-width:150px">${esc(a.name)}</div>
-            <div style="font-size:13px;color:#6b7c7e;flex:1;min-width:180px">${esc(a.email)}</div>
-            <div style="font-size:13px;font-weight:600;font-family:'DM Mono',monospace;color:#0d7186">${fmtTime(a.from)} – ${fmtTime(a.till)}</div>
-            <div style="font-size:12px;color:#6b7c7e;font-variant-numeric:tabular-nums">${fmtDur(span(a))}</div>
+            <div style="font-size:13px;color:#64748B;flex:1;min-width:180px">${esc(a.email)}</div>
+            <div style="font-size:13px;font-weight:600;font-family:'JetBrains Mono',monospace;color:#0B7A75">${fmtTime(a.from)} – ${fmtTime(a.till)}</div>
+            <div style="font-size:12px;color:#64748B;font-variant-numeric:tabular-nums">${fmtDur(span(a))}</div>
             <div class="pill" style="font-size:11px;border-radius:4px;background:#eef2f7;color:#4a5b73">${esc(a.cal)}</div>
             <div style="font-size:12px;color:${a.invited || a.id ? '#3f8f5f' : '#9a6234'};font-weight:500">${a.invited ? '✓ Invite sent' : a.id ? '✓ In Airtable' : 'Pending'}</div>
             <button class="btn-ghost" style="font-size:12px;padding:6px 12px;color:#a05252;border-color:#e4dada">Remove</button>
@@ -597,19 +608,19 @@ function renderModal() {
 
   const mount = document.getElementById('modal-mount');
   mount.innerHTML = `<div class="backdrop"><div class="modal">
-    <div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">
+    <div style="padding:22px 26px 16px;border-bottom:1px solid #F1F5F9">
       <div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">Assign staff</div>
       <div style="font-size:17px;font-weight:600;line-height:1.35">${esc(ev.title)}</div>
-      <div style="font-size:13px;color:#6b7c7e;margin-top:4px">${esc(fmtDate(ev.date))} · ${esc(ev.type || 'Event')} · ${esc(ev.address || 'Location TBD')}</div>
+      <div style="font-size:13px;color:#64748B;margin-top:4px">${esc(fmtDate(ev.date))} · ${esc(ev.type || 'Event')} · ${esc(ev.address || 'Location TBD')}</div>
     </div>
     <div style="padding:20px 26px">
       <div class="row" style="padding-bottom:8px"><div class="lbl">Staff member</div><div class="lbl">From</div><div class="lbl">Till</div><div class="lbl">Calendar type</div><div class="lbl">Position</div><div></div></div>
       <div id="rows" style="display:flex;flex-direction:column;gap:10px"></div>
-      <button id="addrow" style="margin-top:14px;cursor:pointer;border:1.5px solid #b7dde5;background:#fff;color:#0d7d94;font-size:13px;font-weight:600;padding:9px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:8px"><span style="font-size:16px;line-height:1">+</span>Add another staff member</button>
-      <div style="margin-top:18px;background:#f2fafb;border:1px solid #d9eef2;border-radius:10px;padding:12px 14px;font-size:13px;color:#2c5c66;line-height:1.6">${notes.length ? notes.join('<br>') : n ? 'No changes yet. Edit a time, swap or remove someone, or add staff.' : 'Pick a staff member to enable confirmation. Invites go out automatically on confirm.'}</div>
+      <button id="addrow" style="margin-top:14px;cursor:pointer;border:1px solid #A7F0EB;background:#fff;color:#0B7A75;font-size:13px;font-weight:600;padding:9px 14px;border-radius:6px;display:inline-flex;align-items:center;gap:8px"><span style="font-size:16px;line-height:1">+</span>Add another staff member</button>
+      <div style="margin-top:18px;background:#E9FDFC;border:1px solid #C9F7F3;border-radius:6px;padding:12px 14px;font-size:13px;color:#08605C;line-height:1.6">${notes.length ? notes.join('<br>') : n ? 'No changes yet. Edit a time, swap or remove someone, or add staff.' : 'Pick a staff member to enable confirmation. Invites go out automatically on confirm.'}</div>
     </div>
-    <div style="padding:16px 26px 22px;border-top:1px solid #eef3f3;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
-      <div id="totals" style="font-size:13px;color:#6b7c7e">${n ? n + ' staff · ' + fmtDur(totalMin) + ' total' : 'Nothing assigned yet'}</div>
+    <div style="padding:16px 26px 22px;border-top:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <div id="totals" style="font-size:13px;color:#64748B">${n ? n + ' staff · ' + fmtDur(totalMin) + ' total' : 'Nothing assigned yet'}</div>
       <div style="display:flex;gap:10px">
         <button id="cancel" class="btn-ghost">Cancel</button>
         <button id="confirm" class="btn" style="font-size:14px;padding:10px 20px;opacity:${dirty ? 1 : 0.4}">${confirmLabel(d, ev.assignments.length > 0)}</button>
@@ -633,7 +644,7 @@ function renderModal() {
       ${timeGroup('till')}
       <select class="inp" data-cal style="padding:10px 6px;font-size:12px">${(CAL_TYPES.includes(r.cal) ? CAL_TYPES : [r.cal, ...CAL_TYPES]).map(c => '<option value="' + c + '"' + (r.cal === c ? ' selected' : '') + '>' + c + '</option>').join('')}</select>
       <select class="inp" data-pos style="padding:10px 6px;font-size:12px"${r.staffId ? '' : ' disabled'}><option value="">—</option>${POSITIONS.map(p => '<option value="' + p + '"' + (r.pos === p ? ' selected' : '') + '>' + p + '</option>').join('')}</select>
-      <button class="btn-ghost" style="width:34px;height:38px;padding:0;font-size:18px;color:#93a3a5">×</button>
+      <button class="btn-ghost" style="width:34px;height:38px;padding:0;font-size:18px;color:#64748B">×</button>
     </div>`);
     if (bad) row.querySelectorAll('.tg').forEach(g => { g.style.borderColor = '#e3a08c'; });
     const kind = d.kind.get(r), before = d.before.get(r);
@@ -827,18 +838,18 @@ function renderOfficeSection(q) {
   const list = state.office.filter(o => !q || (o.name + ' ' + o.date + ' ' + fmtDate(o.date) + ' office').toLowerCase().includes(q));
   if (!list.length && !state.officeError) return null;
   const sec = el('<div style="margin-bottom:28px"></div>');
-  sec.appendChild(el('<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><div style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#6b7c7e;white-space:nowrap">Office work · OPS Calendar</div><div style="flex:1;height:1px;background:#e2eaea"></div></div>'));
+  sec.appendChild(el('<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px"><div style="font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#64748B;white-space:nowrap">Office work · OPS Calendar</div><div style="flex:1;height:1px;background:#E2E8F0"></div></div>'));
   if (state.officeError) {
-    sec.appendChild(el('<div style="background:#fff;border:1px solid #f0d8d0;border-radius:12px;padding:14px 18px;font-size:13px;color:#a05252;line-height:1.5">Could not load office work: ' + esc(state.officeError) + '<br>Check that Assignments has a date field named “Office Date”.</div>'));
+    sec.appendChild(el('<div style="background:#fff;border:1px solid #f0d8d0;border-radius:8px;padding:14px 18px;font-size:13px;color:#a05252;line-height:1.5">Could not load office work: ' + esc(state.officeError) + '<br>Check that Assignments has a date field named “Office Date”.</div>'));
     return sec;
   }
-  const card = el('<div style="background:#fff;border:1px solid #e2eaea;border-radius:12px;overflow:hidden"></div>');
+  const card = el('<div style="background:#fff;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden"></div>');
   list.forEach((o, idx) => {
-    const r = el(`<div style="display:grid;grid-template-columns:150px minmax(0,1fr) 170px 80px auto;gap:16px;align-items:center;padding:12px 20px;${idx ? 'border-top:1px solid #eef3f3' : ''}">
-      <div style="font-size:13px;font-weight:600;color:#0d7d94;font-family:'DM Mono',monospace">${esc(fmtDate(o.date))}</div>
-      <div style="min-width:0"><div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.name)}</div><div style="font-size:12px;color:#6b7c7e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.description || o.email)}</div></div>
-      <div style="font-size:13px;font-family:'DM Mono',monospace;color:#3b4b4d">${esc(fmtTime(o.from))} – ${esc(fmtTime(o.till))}</div>
-      <div style="font-size:13px;color:#6b7c7e">${esc(fmtDur(span(o)))}</div>
+    const r = el(`<div style="display:grid;grid-template-columns:150px minmax(0,1fr) 170px 80px auto;gap:16px;align-items:center;padding:12px 20px;${idx ? 'border-top:1px solid #F1F5F9' : ''}">
+      <div style="font-size:13px;font-weight:600;color:#0B7A75;font-family:'JetBrains Mono',monospace">${esc(fmtDate(o.date))}</div>
+      <div style="min-width:0"><div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.name)}</div><div style="font-size:12px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.description || o.email)}</div></div>
+      <div style="font-size:13px;font-family:'JetBrains Mono',monospace;color:#475569">${esc(fmtTime(o.from))} – ${esc(fmtTime(o.till))}</div>
+      <div style="font-size:13px;color:#64748B">${esc(fmtDur(span(o)))}</div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
         <button data-edit class="btn-ghost" style="font-size:12px;padding:7px 12px">Edit</button>
         <button data-del class="btn-ghost" style="font-size:12px;padding:7px 12px">Remove</button>
@@ -892,10 +903,10 @@ function renderOffice() {
 
   const mount = document.getElementById('modal-mount');
   mount.innerHTML = `<div class="backdrop"><div class="modal" style="max-width:620px">
-    <div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">
+    <div style="padding:22px 26px 16px;border-bottom:1px solid #F1F5F9">
       <div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">${o ? 'Edit office work' : 'New office work'}</div>
       <div style="font-size:17px;font-weight:600;line-height:1.35">In-office assignment</div>
-      <div style="font-size:13px;color:#6b7c7e;margin-top:4px">OPS Calendar · not linked to an event</div>
+      <div style="font-size:13px;color:#64748B;margin-top:4px">OPS Calendar · not linked to an event</div>
     </div>
     <div style="padding:20px 26px;display:flex;flex-direction:column;gap:16px">
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 140px 140px;gap:12px;align-items:end">
@@ -910,16 +921,16 @@ function renderOffice() {
       <div style="display:flex;flex-direction:column;gap:6px">
         <div class="lbl">Staff member${o ? '' : 's'}</div>
         <div id="o-staff" style="display:flex;flex-direction:column;gap:8px"></div>
-        ${o ? '' : '<button id="o-add" style="align-self:flex-start;margin-top:4px;cursor:pointer;border:1.5px solid #b7dde5;background:#fff;color:#0d7d94;font-size:13px;font-weight:600;padding:9px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:8px"><span style="font-size:16px;line-height:1">+</span>Add another staff member</button>'}
+        ${o ? '' : '<button id="o-add" style="align-self:flex-start;margin-top:4px;cursor:pointer;border:1px solid #A7F0EB;background:#fff;color:#0B7A75;font-size:13px;font-weight:600;padding:9px 14px;border-radius:6px;display:inline-flex;align-items:center;gap:8px"><span style="font-size:16px;line-height:1">+</span>Add another staff member</button>'}
       </div>
       <div style="display:flex;flex-direction:column;gap:6px">
         <div class="lbl">Assignment description · sent in the invite</div>
-        <textarea data-desc rows="4" placeholder="What needs to be done in the office, e.g. inventory count, kit prep for Oct 20 pop-up…" style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:13px;line-height:1.6;font-family:inherit;border:1.5px solid #dde5e6;border-radius:10px;background:#fff;color:#1e2a2c;outline:none;resize:vertical"></textarea>
+        <textarea data-desc rows="4" placeholder="What needs to be done in the office, e.g. inventory count, kit prep for Oct 20 pop-up…" style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:13px;line-height:1.6;font-family:inherit;border:1px solid #E2E8F0;border-radius:6px;background:#fff;color:#0F172A;outline:none;resize:vertical"></textarea>
       </div>
-      <div style="background:#f2fafb;border:1px solid #d9eef2;border-radius:10px;padding:12px 14px;font-size:13px;color:#2c5c66;line-height:1.6">${note}</div>
+      <div style="background:#E9FDFC;border:1px solid #C9F7F3;border-radius:6px;padding:12px 14px;font-size:13px;color:#08605C;line-height:1.6">${note}</div>
     </div>
-    <div style="padding:16px 26px 22px;border-top:1px solid #eef3f3;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
-      <div style="font-size:13px;color:${mins > 0 ? '#6b7c7e' : '#a05252'}">${mins > 0 ? fmtDur(mins) + ' per person' : 'Till must be after From'}</div>
+    <div style="padding:16px 26px 22px;border-top:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <div style="font-size:13px;color:${mins > 0 ? '#64748B' : '#a05252'}">${mins > 0 ? fmtDur(mins) + ' per person' : 'Till must be after From'}</div>
       <div style="display:flex;gap:10px">
         <button id="o-cancel" class="btn-ghost">Cancel</button>
         <button id="o-ok" class="btn" style="font-size:14px;padding:10px 20px;opacity:${valid && d.dirty ? 1 : 0.4}">${d.label}</button>
@@ -930,7 +941,7 @@ function renderOffice() {
   const list = mount.querySelector('#o-staff');
   m.staff.forEach((id, i) => {
     const opts = STAFF.map(s2 => '<option value="' + s2.id + '"' + (s2.id === id ? ' selected' : '') + (chosen.includes(s2.id) && s2.id !== id ? ' disabled' : '') + '>' + esc(s2.name + ' — ' + s2.email) + '</option>').join('');
-    const row = el('<div style="display:grid;grid-template-columns:minmax(0,1fr)' + (o ? '' : ' 34px') + ';gap:10px"><select class="inp"><option value="">Select staff member…</option>' + opts + '</select>' + (o ? '' : '<button class="btn-ghost" style="width:34px;height:40px;padding:0;font-size:18px;color:#93a3a5">×</button>') + '</div>');
+    const row = el('<div style="display:grid;grid-template-columns:minmax(0,1fr)' + (o ? '' : ' 34px') + ';gap:10px"><select class="inp"><option value="">Select staff member…</option>' + opts + '</select>' + (o ? '' : '<button class="btn-ghost" style="width:34px;height:40px;padding:0;font-size:18px;color:#64748B">×</button>') + '</div>');
     row.querySelector('select').onchange = e2 => { m.staff[i] = e2.target.value; renderOffice(); };
     const x = row.querySelector('button');
     if (x) x.onclick = () => { m.staff.splice(i, 1); if (!m.staff.length) m.staff.push(''); renderOffice(); };
@@ -1064,7 +1075,7 @@ function renderStaff() {
     : '<option value="">Select position…</option>' + POSITIONS_AT.map(p => '<option value="' + esc(p) + '"' + (m.position === p ? ' selected' : '') + '>' + esc(p) + '</option>').join('');
   const mount = document.getElementById('modal-mount');
   mount.innerHTML = `<div class="backdrop"><div class="modal" style="max-width:560px">
-    <div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">
+    <div style="padding:22px 26px 16px;border-bottom:1px solid #F1F5F9">
       <div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">New staff member</div>
       <div style="font-size:17px;font-weight:600;line-height:1.35">Add to Staff Members</div>
     </div>
@@ -1080,7 +1091,7 @@ function renderStaff() {
       </div>
       <div id="s-err" style="font-size:13px;color:#a05252;line-height:1.5${m.err ? '' : ';display:none'}">${esc(m.err)}</div>
     </div>
-    <div style="padding:16px 26px 22px;border-top:1px solid #eef3f3;display:flex;justify-content:flex-end;gap:10px">
+    <div style="padding:16px 26px 22px;border-top:1px solid #F1F5F9;display:flex;justify-content:flex-end;gap:10px">
       <button id="s-cancel" class="btn-ghost">Cancel</button>
       <button id="s-ok" class="btn" style="font-size:14px;padding:10px 20px">${m.busy ? 'Saving…' : 'Create staff member'}</button>
     </div>
@@ -1121,7 +1132,7 @@ function openOpsExport() {
   const mount = document.getElementById('modal-mount');
   const draw = () => {
     mount.innerHTML = `<div class="backdrop"><div class="modal" style="max-width:480px">
-      <div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">
+      <div style="padding:22px 26px 16px;border-bottom:1px solid #F1F5F9">
         <div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">OPS calendar</div>
         <div style="font-size:17px;font-weight:600;line-height:1.35">Export hours to CSV</div>
       </div>
@@ -1130,10 +1141,10 @@ function openOpsExport() {
           <div style="display:flex;flex-direction:column;gap:6px"><div class="lbl">From</div><input id="ox-from" type="date" class="inp" value="${m.from}"></div>
           <div style="display:flex;flex-direction:column;gap:6px"><div class="lbl">To</div><input id="ox-to" type="date" class="inp" value="${m.to}"></div>
         </div>
-        <div style="font-size:13px;color:#6b7c7e;line-height:1.5">One row per guest who accepted. Paid hours subtract the lunch minutes written in the notes (e.g. "includes 45 min lunch").</div>
-        <div style="font-size:13px;line-height:1.5;color:${m.err ? '#a05252' : '#0d5f71'}${m.msg ? '' : ';display:none'}">${esc(m.msg)}</div>
+        <div style="font-size:13px;color:#64748B;line-height:1.5">One row per guest who accepted. Paid hours subtract the lunch minutes written in the notes (e.g. "includes 45 min lunch").</div>
+        <div style="font-size:13px;line-height:1.5;color:${m.err ? '#a05252' : '#08605C'}${m.msg ? '' : ';display:none'}">${esc(m.msg)}</div>
       </div>
-      <div style="padding:16px 26px 22px;border-top:1px solid #eef3f3;display:flex;justify-content:flex-end;gap:10px">
+      <div style="padding:16px 26px 22px;border-top:1px solid #F1F5F9;display:flex;justify-content:flex-end;gap:10px">
         <button id="ox-cancel" class="btn-ghost">Close</button>
         <button id="ox-go" class="btn" style="font-size:14px;padding:10px 20px">${m.busy ? 'Reading calendar…' : 'Download CSV'}</button>
       </div>
@@ -1198,8 +1209,8 @@ const ICON_LIMIT = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5
 const ICON_USERS = '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>';
 function secHead(icon, title, hint, right) {
   return `<div style="display:flex;align-items:flex-start;gap:10px">
-    <div style="width:30px;height:30px;border-radius:9px;background:#e4f4f7;color:#0d7186;display:flex;align-items:center;justify-content:center;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></div>
-    <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700">${esc(title)}</div><div style="font-size:12px;color:#6b7c7e;margin-top:2px">${esc(hint)}</div></div>
+    <div style="width:30px;height:30px;border-radius:6px;background:#E9FDFC;color:#0B7A75;display:flex;align-items:center;justify-content:center;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></div>
+    <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700">${esc(title)}</div><div style="font-size:12px;color:#64748B;margin-top:2px">${esc(hint)}</div></div>
     ${right || ''}
   </div>`;
 }
@@ -1230,22 +1241,22 @@ function renderEditEvent() {
   const chips = chosen.length
     ? chosen.map(d => {
         const past = d.iso && d.iso < todayIso;
-        return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;${past ? 'background:#eef1f1;color:#5f7275' : 'background:#e4f4f7;color:#0d5f71'}">${esc(d.iso ? fmtDate(d.iso) : 'Unknown date')}${past ? ' · past' : ''}${datesEditable ? `<button type="button" data-undate="${esc(d.id)}" aria-label="Remove ${esc(d.iso ? fmtDate(d.iso) : 'date')}" style="cursor:pointer;border:none;background:rgba(13,113,134,0.12);color:inherit;width:20px;height:20px;border-radius:50%;font-size:13px;line-height:1;padding:0;margin-right:-4px">×</button>` : ''}</span>`;
+        return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:4px;font-size:12px;font-weight:600;${past ? 'background:#F1F5F9;color:#64748B' : 'background:#E9FDFC;color:#08605C'}">${esc(d.iso ? fmtDate(d.iso) : 'Unknown date')}${past ? ' · past' : ''}${datesEditable ? `<button type="button" data-undate="${esc(d.id)}" aria-label="Remove ${esc(d.iso ? fmtDate(d.iso) : 'date')}" style="cursor:pointer;border:none;background:rgba(13,113,134,0.12);color:inherit;width:20px;height:20px;border-radius:50%;font-size:13px;line-height:1;padding:0;margin-right:-4px">×</button>` : ''}</span>`;
       }).join('')
-    : '<span style="font-size:13px;color:#6b7c7e">No dates linked yet.</span>';
+    : '<span style="font-size:13px;color:#64748B">No dates linked yet.</span>';
   let picker = '';
   if (m.dateOpen) {
     if (DATE_OPTIONS_ERR) picker = '<div style="font-size:13px;color:#a05252;line-height:1.5">Could not load dates: ' + esc(DATE_OPTIONS_ERR) + '</div>';
-    else if (!DATE_OPTIONS) picker = '<div style="font-size:13px;color:#6b7c7e">Loading dates…</div>';
-    else if (!DATE_OPTIONS.length) picker = '<div style="font-size:13px;color:#6b7c7e">No date records from today on.</div>';
+    else if (!DATE_OPTIONS) picker = '<div style="font-size:13px;color:#64748B">Loading dates…</div>';
+    else if (!DATE_OPTIONS.length) picker = '<div style="font-size:13px;color:#64748B">No date records from today on.</div>';
     else {
       let lastMonth = '';
-      picker = '<div id="ee-pick" style="border:1px solid #dde5e6;border-radius:10px;max-height:240px;overflow:auto;background:#fff">' + DATE_OPTIONS.map(d => {
+      picker = '<div id="ee-pick" style="border:1px solid #E2E8F0;border-radius:6px;max-height:240px;overflow:auto;background:#fff">' + DATE_OPTIONS.map(d => {
         const mo = monthLabel(d.iso);
-        const head = mo !== lastMonth ? '<div style="position:sticky;top:0;background:#f8fbfb;padding:6px 12px;font-size:11px;font-weight:600;letter-spacing:0.08em;color:#5f7275;border-bottom:1px solid #eef3f3">' + esc(mo) + '</div>' : '';
+        const head = mo !== lastMonth ? '<div style="position:sticky;top:0;background:#F8FAFC;padding:6px 12px;font-size:11px;font-weight:600;letter-spacing:0.08em;color:#64748B;border-bottom:1px solid #F1F5F9">' + esc(mo) + '</div>' : '';
         lastMonth = mo;
         const on = chosenIsos.has(d.iso);
-        return head + `<label style="display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid #f1f5f5;${on ? 'background:#f2fafb;font-weight:600' : ''}"><input type="checkbox" data-date-id="${esc(d.id)}" ${on ? 'checked' : ''} style="width:17px;height:17px;accent-color:#0d7d94">${esc(fmtDate(d.iso))}</label>`;
+        return head + `<label style="display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid #F1F5F9;${on ? 'background:#E9FDFC;font-weight:600' : ''}"><input type="checkbox" data-date-id="${esc(d.id)}" ${on ? 'checked' : ''} style="width:17px;height:17px;accent-color:#0B7A75">${esc(fmtDate(d.iso))}</label>`;
       }).join('') + '</div>';
     }
   }
@@ -1263,25 +1274,25 @@ function renderEditEvent() {
     ? statuses.map(s => {
         const on = s === m.status;
         const help = STATUS_HELP[s.toLowerCase()] || 'Saved as this event’s status in Airtable.';
-        return `<button type="button" data-status="${esc(s)}" style="cursor:pointer;text-align:left;border:1.5px solid ${on ? '#0d7d94' : '#dde5e6'};background:${on ? '#f2fafb' : '#fff'};border-radius:12px;padding:12px 14px;font-family:inherit;color:#1e2a2c" aria-pressed="${on}">
+        return `<button type="button" data-status="${esc(s)}" style="cursor:pointer;text-align:left;border:1px solid ${on ? '#0B7A75' : '#E2E8F0'};background:${on ? '#E9FDFC' : '#fff'};border-radius:8px;padding:12px 14px;font-family:inherit;color:#0F172A" aria-pressed="${on}">
           <div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700"><span style="width:9px;height:9px;border-radius:50%;background:${isActive(s) ? '#2f8a52' : '#8a9a9c'}"></span>${esc(s)}</div>
-          <div style="font-size:12px;color:#5f7275;margin-top:4px;line-height:1.4">${esc(help)}</div>
+          <div style="font-size:12px;color:#64748B;margin-top:4px;line-height:1.4">${esc(help)}</div>
         </button>`;
       }).join('')
-    : '<div style="font-size:13px;color:#6b7c7e">Loading status options…</div>';
+    : '<div style="font-size:13px;color:#64748B">Loading status options…</div>';
 
   const mount = document.getElementById('modal-mount');
   mount.innerHTML = `<div class="backdrop"><div class="modal" style="max-width:600px">
-    <div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">
+    <div style="padding:22px 26px 16px;border-bottom:1px solid #F1F5F9">
       <div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">Edit event</div>
       <div style="font-size:17px;font-weight:600;line-height:1.35">${esc(e.title)}</div>
-      <div style="font-size:13px;color:#6b7c7e;margin-top:4px">${esc(fmtDate(e.date))} · ${esc(c ? c.calendar : 'No calendar type')}</div>
+      <div style="font-size:13px;color:#64748B;margin-top:4px">${esc(fmtDate(e.date))} · ${esc(c ? c.calendar : 'No calendar type')}</div>
     </div>
     <div style="padding:20px 26px;display:flex;flex-direction:column;gap:14px">
       <section class="ee-sec">
         ${secHead(ICON_DATES, 'Date', datesEditable ? 'One day per event, from the Airtable “Date” field. Pick from today on.' : 'This event comes from a task. Change its days on the Tasks page.')}
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${chips}</div>
-        ${chosen.length > 1 ? '<div style="background:#fff8ef;border:1px solid #f1dcc2;border-radius:10px;padding:10px 12px;font-size:13px;color:#7a4a1c;line-height:1.5">This event has ' + chosen.length + ' dates. An event can have one date only' + (datesEditable ? ': pick one below and it replaces them all.' : '.') + '</div>' : ''}
+        ${chosen.length > 1 ? '<div style="background:#fff8ef;border:1px solid #f1dcc2;border-radius:6px;padding:10px 12px;font-size:13px;color:#7a4a1c;line-height:1.5">This event has ' + chosen.length + ' dates. An event can have one date only' + (datesEditable ? ': pick one below and it replaces them all.' : '.') + '</div>' : ''}
         ${datesEditable ? `<div><button type="button" id="ee-dates" class="btn-ghost" style="font-size:13px;padding:8px 14px" aria-expanded="${m.dateOpen}">${m.dateOpen ? 'Close' : chosen.length ? 'Change date' : '+ Add date'}</button></div>
         ${picker}` : '<div><a href="tasks.html" style="font-size:13px;font-weight:600">Open Tasks →</a></div>'}
       </section>
@@ -1289,8 +1300,8 @@ function renderEditEvent() {
       <section class="ee-sec">
         ${secHead(ICON_TIME, 'Time', 'Saved to “Event Start Time” and “Event End Time”. New York time.')}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
-          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#93a3a5">Starts</span><input type="time" data-time="start" value="${esc(m.start)}" style="padding:10px 12px;font-size:14px;border:1.5px solid #dde5e6;border-radius:10px;font-family:inherit;color:#1e2a2c"></label>
-          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#93a3a5">Ends</span><input type="time" data-time="end" value="${esc(m.end)}" style="padding:10px 12px;font-size:14px;border:1.5px solid #dde5e6;border-radius:10px;font-family:inherit;color:#1e2a2c"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#64748B">Starts</span><input type="time" data-time="start" value="${esc(m.start)}" style="padding:10px 12px;font-size:14px;border:1px solid #E2E8F0;border-radius:6px;font-family:inherit;color:#0F172A"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#64748B">Ends</span><input type="time" data-time="end" value="${esc(m.end)}" style="padding:10px 12px;font-size:14px;border:1px solid #E2E8F0;border-radius:6px;font-family:inherit;color:#0F172A"></label>
         </div>
         ${timesBad ? '<div style="font-size:13px;color:#a05252">' + (m.start && m.end ? 'End time must be after the start time.' : 'Set both the start and the end time.') + '</div>' : ''}
       </section>
@@ -1298,39 +1309,39 @@ function renderEditEvent() {
       <section class="ee-sec">
         ${secHead(ICON_STATUS, 'Status', 'Options come from the Airtable “Status” field.')}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">${statusCards}</div>
-        ${!isActive(m.status) ? '<div style="background:#fff8ef;border:1px solid #f1dcc2;border-radius:10px;padding:10px 12px;font-size:13px;color:#7a4a1c;line-height:1.5">After saving, this event leaves the portal lists, because the portal shows Active events only. Staff invites already sent stay on their calendars.</div>' : ''}
+        ${!isActive(m.status) ? '<div style="background:#fff8ef;border:1px solid #f1dcc2;border-radius:6px;padding:10px 12px;font-size:13px;color:#7a4a1c;line-height:1.5">After saving, this event leaves the portal lists, because the portal shows Active events only. Staff invites already sent stay on their calendars.</div>' : ''}
       </section>
 
       <section class="ee-sec">
         ${secHead(ICON_LIMIT, 'User limit', signed + ' signed up so far. The limit can’t go below that.')}
         <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-          <div style="display:flex;align-items:center;border:1.5px solid #dde5e6;border-radius:10px;overflow:hidden;opacity:${m.limit ? 1 : 0.45}">
-            <button type="button" data-lim="-1" aria-label="Lower the limit" style="cursor:pointer;width:44px;height:42px;border:none;background:#f4f7f7;color:#0d7186;font-size:18px;font-weight:700">−</button>
-            <input data-limit type="number" min="${signed}" step="1" aria-label="User limit" value="${m.limit || ''}" placeholder="–" style="width:64px;height:42px;border:none;text-align:center;font-size:16px;font-weight:700;font-family:'DM Mono',monospace;color:#1e2a2c;outline:none;-moz-appearance:textfield">
-            <button type="button" data-lim="1" aria-label="Raise the limit" style="cursor:pointer;width:44px;height:42px;border:none;background:#f4f7f7;color:#0d7186;font-size:18px;font-weight:700">+</button>
+          <div style="display:flex;align-items:center;border:1px solid #E2E8F0;border-radius:6px;overflow:hidden;opacity:${m.limit ? 1 : 0.45}">
+            <button type="button" data-lim="-1" aria-label="Lower the limit" style="cursor:pointer;width:44px;height:42px;border:none;background:#F8FAFC;color:#0B7A75;font-size:18px;font-weight:700">−</button>
+            <input data-limit type="number" min="${signed}" step="1" aria-label="User limit" value="${m.limit || ''}" placeholder="–" style="width:64px;height:42px;border:none;text-align:center;font-size:16px;font-weight:700;font-family:'JetBrains Mono',monospace;color:#0F172A;outline:none;-moz-appearance:textfield">
+            <button type="button" data-lim="1" aria-label="Raise the limit" style="cursor:pointer;width:44px;height:42px;border:none;background:#F8FAFC;color:#0B7A75;font-size:18px;font-weight:700">+</button>
           </div>
-          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#3b4b4d;cursor:pointer"><input data-nolimit type="checkbox" ${m.limit ? '' : 'checked'} style="width:18px;height:18px;accent-color:#0d7d94">No limit</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;cursor:pointer"><input data-nolimit type="checkbox" ${m.limit ? '' : 'checked'} style="width:18px;height:18px;accent-color:#0B7A75">No limit</label>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px dashed #e2eaea">
-          <span style="font-size:12px;color:#6b7c7e">On the event card:</span>
-          <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:${isActive(m.status) ? '#e4f7ec' : '#eef1f1'};color:${isActive(m.status) ? '#2f7a52' : '#4d6265'}">${esc(m.status)}</div>
-          <div class="pill" style="${preview.full ? 'color:#9a3b2c;background:#fbeae6' : 'color:#0d7186;background:#e4f4f7'}">${esc(preview.text)}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px dashed #E2E8F0">
+          <span style="font-size:12px;color:#64748B">On the event card:</span>
+          <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:${isActive(m.status) ? '#e4f7ec' : '#F1F5F9'};color:${isActive(m.status) ? '#2f7a52' : '#475569'}">${esc(m.status)}</div>
+          <div class="pill" style="${preview.full ? 'color:#9a3b2c;background:#fbeae6' : 'color:#0B7A75;background:#E9FDFC'}">${esc(preview.text)}</div>
         </div>
       </section>
 
       ${m.err ? '<div style="font-size:13px;color:#a05252;line-height:1.5">' + esc(m.err) + '</div>' : ''}
 
       <section class="ee-sec ee-ro">
-        ${secHead(ICON_USERS, 'Signed-up users · ' + emails.length, 'From “Email (from Events Survey)” in Airtable.', '<span style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#5f7275;background:#e7eded;padding:3px 8px;border-radius:4px">Read only</span>')}
+        ${secHead(ICON_USERS, 'Signed-up users · ' + emails.length, 'From “Email (from Events Survey)” in Airtable.', '<span style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#64748B;background:#e7eded;padding:3px 8px;border-radius:4px">Read only</span>')}
         ${emails.length
-          ? '<div style="background:#fff;border:1px solid #e2eaea;border-radius:10px;max-height:176px;overflow:auto">' + emails.map((em, i) =>
-              '<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;' + (i ? 'border-top:1px solid #eef3f3' : '') + '"><span style="font-size:12px;color:#6b7c7e;font-variant-numeric:tabular-nums;width:20px">' + (i + 1) + '</span><a href="mailto:' + esc(em) + '" style="color:#0d7186;text-decoration:none;word-break:break-all">' + esc(em) + '</a></div>').join('') + '</div>' +
+          ? '<div style="background:#fff;border:1px solid #E2E8F0;border-radius:6px;max-height:176px;overflow:auto">' + emails.map((em, i) =>
+              '<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:13px;' + (i ? 'border-top:1px solid #F1F5F9' : '') + '"><span style="font-size:12px;color:#64748B;font-variant-numeric:tabular-nums;width:20px">' + (i + 1) + '</span><a href="mailto:' + esc(em) + '" style="color:#0B7A75;text-decoration:none;word-break:break-all">' + esc(em) + '</a></div>').join('') + '</div>' +
             '<div><button type="button" id="ee-copy" class="btn-ghost" style="font-size:12px;padding:7px 12px">Copy all emails</button></div>'
-          : '<div style="font-size:13px;color:#6b7c7e">Nobody has signed up yet.</div>'}
+          : '<div style="font-size:13px;color:#64748B">Nobody has signed up yet.</div>'}
       </section>
     </div>
-    <div style="padding:16px 26px 22px;border-top:1px solid #eef3f3;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
-      <div style="font-size:13px;color:#6b7c7e">${changes.length ? esc(changes.join(' · ')) : 'No changes yet'}</div>
+    <div style="padding:16px 26px 22px;border-top:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+      <div style="font-size:13px;color:#64748B">${changes.length ? esc(changes.join(' · ')) : 'No changes yet'}</div>
       <div style="display:flex;gap:10px">
         <button id="ee-cancel" class="btn-ghost">Cancel</button>
         <button id="ee-ok" class="btn" style="font-size:14px;padding:10px 20px;opacity:${changes.length && !m.busy ? 1 : 0.4}">${m.busy ? 'Saving…' : 'Save to Airtable'}</button>

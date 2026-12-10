@@ -3,71 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SplatLab Admin — Staff Members</title>
+<title>Splat Lab Admin — Staff Members</title>
 <script src="auth-guard.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; background: #f4f7f7; font-family: 'DM Sans', sans-serif; color: #1e2a2c; }
-  a { color: #0d7d94; } a:hover { color: #095a6c; }
-  input, select, button, textarea { font-family: 'DM Sans', sans-serif; }
-  :focus-visible { outline: 2px solid #22b8cf; outline-offset: 2px; }
-  .topbar { background:#0d7186; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:40; }
+  body { margin: 0; background: #F8FAFC; font-family: 'Nunito', sans-serif; color: #0F172A; }
+  a { color: #0B7A75; } a:hover { color: #08605C; }
+  input, select, button, textarea { font-family: 'Nunito', sans-serif; }
+  :focus-visible { outline: 2px solid #0B7A75; outline-offset: 2px; }
+  .topbar { background:#0B7A75; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:40; }
   .navlink { font-size:13px; font-weight:600; color:rgba(255,255,255,0.8); text-decoration:none; padding:7px 12px; border-radius:8px; }
   .navlink:hover { color:#fff; background:rgba(255,255,255,0.12); }
   .navlink.on { color:#fff; background:rgba(255,255,255,0.2); }
   .wrap { max-width:1400px; margin:0 auto; padding:28px 24px 96px; }
-  .btn { white-space:nowrap; cursor:pointer; border:none; background:#0d7d94; color:#fff; font-size:13px; font-weight:600; padding:10px 16px; border-radius:10px; display:inline-flex; align-items:center; gap:8px; }
-  .btn:hover { background:#0a6376; }
-  .btn-ghost { cursor:pointer; border:1.5px solid #dde5e6; background:#fff; color:#4d6265; font-size:14px; font-weight:600; padding:10px 18px; border-radius:10px; }
-  .inp { padding:10px 12px; font-size:14px; border:1.5px solid #dde5e6; border-radius:10px; background:#fff; color:#1e2a2c; outline:none; width:100%; }
-  .inp:focus { border-color:#22b8cf; }
-  .inp[readonly] { background:#f4f7f7; color:#6b7c7e; }
-  .lbl { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#93a3a5; }
-  .tablewrap { background:#fff; border:1px solid #e2eaea; border-radius:12px; overflow:auto; max-height:calc(100vh - 210px); }
+  .btn { white-space:nowrap; cursor:pointer; border:none; background:#0B7A75; color:#fff; font-size:13px; font-weight:600; padding:10px 16px; border-radius:6px; display:inline-flex; align-items:center; gap:8px; }
+  .btn:hover { background:#08605C; }
+  .btn-ghost { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; font-size:14px; font-weight:600; padding:10px 18px; border-radius:6px; }
+  .inp { padding:10px 12px; font-size:14px; border:1px solid #E2E8F0; border-radius:6px; background:#fff; color:#0F172A; outline:none; width:100%; }
+  .inp:focus { border-color:#0B7A75; }
+  .inp[readonly] { background:#F8FAFC; color:#64748B; }
+  .lbl { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#64748B; }
+  .tablewrap { background:#fff; border:1px solid #E2E8F0; border-radius:8px; overflow:auto; max-height:calc(100vh - 210px); }
   table { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; font-size:13px; }
-  th { position:sticky; top:0; z-index:2; background:#f8fbfb; text-align:left; font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#6b7c7e; padding:11px 14px; border-bottom:1px solid #e2eaea; white-space:nowrap; cursor:pointer; user-select:none; }
-  th:hover { color:#0d7186; }
-  td { padding:11px 14px; border-bottom:1px solid #eef3f3; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:top; }
+  th { position:sticky; top:0; z-index:2; background:#F8FAFC; text-align:left; font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#64748B; padding:11px 14px; border-bottom:1px solid #E2E8F0; white-space:nowrap; cursor:pointer; user-select:none; }
+  th:hover { color:#0B7A75; }
+  td { padding:11px 14px; border-bottom:1px solid #F1F5F9; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:top; }
   tr.rec { cursor:pointer; }
-  tr.rec:hover td { background:#f3fafb; }
-  th:first-child, td:first-child { position:sticky; left:0; background:#fff; z-index:1; font-weight:600; border-right:1px solid #eef3f3; }
-  th:first-child { background:#f8fbfb; z-index:3; }
-  tr.rec:hover td:first-child { background:#f3fafb; }
-  .chip { display:inline-block; font-size:12px; font-weight:600; padding:3px 9px; border-radius:999px; background:#e3f4f7; color:#0d5f71; margin-right:4px; }
+  tr.rec:hover td { background:#E9FDFC; }
+  th:first-child, td:first-child { position:sticky; left:0; background:#fff; z-index:1; font-weight:600; border-right:1px solid #F1F5F9; }
+  th:first-child { background:#F8FAFC; z-index:3; }
+  tr.rec:hover td:first-child { background:#E9FDFC; }
+  .chip { display:inline-block; font-size:12px; font-weight:600; padding:3px 9px; border-radius:4px; background:#E9FDFC; color:#08605C; margin-right:4px; }
   .backdrop { position:fixed; inset:0; background:rgba(16,38,42,0.45); display:flex; align-items:center; justify-content:center; padding:24px; z-index:60; }
-  .modal { background:#fff; border-radius:14px; width:100%; max-width:640px; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
-  .opt { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:6px 10px; border:1.5px solid #dde5e6; border-radius:999px; cursor:pointer; }
-  .opt:has(input:checked) { border-color:#22b8cf; background:#e3f4f7; color:#0d5f71; font-weight:600; }
-  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#10343b; color:#fff; padding:14px 20px; border-radius:12px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
+  .modal { background:#fff; border-radius:8px; width:100%; max-width:640px; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
+  .opt { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:6px 10px; border:1px solid #E2E8F0; border-radius:4px; cursor:pointer; }
+  .opt:has(input:checked) { border-color:#0B7A75; background:#E9FDFC; color:#08605C; font-weight:600; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#0F172A; color:#fff; padding:14px 20px; border-radius:8px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<div class="topbar">
-  <div style="display:flex;align-items:center;gap:12px">
-    <div style="font-size:17px;font-weight:700;color:#fff;letter-spacing:-0.01em">SplatLab · Event Survey</div>
-    <div style="font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.85);background:rgba(255,255,255,0.16);padding:3px 8px;border-radius:4px">Admin</div>
-    <nav style="display:flex;gap:4px;margin-left:12px">
-      <a class="navlink" href="tasks.html">Tasks</a>
-      <a class="navlink" href="index.html">Calendars</a>
-      <a class="navlink on" href="staff.html">Staff Members</a>
-    </nav>
-  </div>
-  <div style="display:flex;align-items:center;gap:8px">
-    <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.14);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:500;color:#fff">
-      <span style="width:7px;height:7px;border-radius:50%;background:#4ade80"></span><span data-user>Signed in</span>
-    </div>
-    <button type="button" data-signout hidden style="cursor:pointer;border:1.5px solid rgba(255,255,255,0.35);background:transparent;color:#fff;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px">Sign out</button>
-  </div>
-</div>
+<aside class="side" aria-label="Main">
+  <a class="side-brand" href="index.html"><img src="splat-mark.png" alt=""><b>Splat Lab</b><span>ADMIN</span></a>
+  <a class="side-cta" href="https://airtable.com/appJQfkR5k7lLG0hY/pagAYgaJ2uqxc44RW/form" target="_blank" rel="noopener" title="Opens the Airtable booking form in a new tab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Booking Form<span class="ext"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span></a>
+  <nav>
+    <div class="side-lbl">Workspace</div>
+    <a href="tasks.html" data-nav="tasks.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>Tasks</a>
+    <a href="index.html" data-nav="index.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Calendars</a>
+    <a class="sub" href="index.html?cal=special-events" data-nav="cal-special-events"><span class="sw" style="background:#2563EB"></span>Special Events</a>
+    <a class="sub" href="index.html?cal=after-school" data-nav="cal-after-school"><span class="sw" style="background:#C2410C"></span>After School</a>
+    <a class="sub" href="index.html?cal=sdw" data-nav="cal-sdw"><span class="sw" style="background:#15803D"></span>SDW</a>
+    <a class="sub" href="index.html?cal=ops" data-nav="cal-ops"><span class="sw" style="background:#475569"></span>OPS</a>
+    <div class="side-lbl">Team</div>
+    <a href="staff.html" data-nav="staff.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Staff Members</a>
+  </nav>
+  <div class="side-user"><span class="dot"></span><span data-user>Signed in</span><button type="button" data-signout hidden>Sign out</button></div>
+</aside>
+<script>(function () {
+  var q = new URLSearchParams(location.search).get('cal');
+  var page = location.pathname.split('/').pop() || 'index.html';
+  var key = q ? 'cal-' + q : page;
+  document.querySelectorAll('.side [data-nav]').forEach(function (a) {
+    var on = a.getAttribute('data-nav') === key;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page');
+  });
+  document.body.classList.add('has-side');
+})();</script>
 
 <div class="wrap">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px">
     <div>
-      <div style="font-size:24px;font-weight:700;letter-spacing:-0.02em">Staff Members</div>
-      <div id="summary" style="font-size:13px;color:#6b7c7e;margin-top:4px">Loading…</div>
+      <div style="font-family:'Fredoka',sans-serif;font-size:24px;font-weight:600">Staff Members</div>
+      <div id="summary" style="font-size:13px;color:#64748B;margin-top:4px">Loading…</div>
     </div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <input id="search" class="inp" style="width:280px" placeholder="Search name, email, position…">
@@ -144,7 +155,7 @@ async function load() {
 
 function cell(f, r) {
   const raw = r.raw[f.name], disp = r.display[f.name];
-  if (f.type === 'checkbox') return raw ? '<span style="color:#0d7d94;font-weight:700">✓</span>' : '';
+  if (f.type === 'checkbox') return raw ? '<span style="color:#0B7A75;font-weight:700">✓</span>' : '';
   if (f.type === 'singleSelect' && raw) return '<span class="chip">' + esc(raw) + '</span>';
   if (f.type === 'multipleSelects' && Array.isArray(raw)) return raw.map(v => '<span class="chip">' + esc(v) + '</span>').join('');
   if (f.type === 'email' && raw) return '<a href="mailto:' + esc(raw) + '" onclick="event.stopPropagation()">' + esc(raw) + '</a>';
@@ -167,15 +178,15 @@ function visibleRecords() {
 function render() {
   const sum = document.getElementById('summary'), tbl = document.getElementById('table'), note = document.getElementById('notice');
   note.innerHTML = '';
-  if (state.loading) { sum.textContent = 'Loading…'; tbl.innerHTML = '<div style="padding:48px;text-align:center;color:#93a3a5;font-size:14px">Loading staff from Airtable…</div>'; return; }
-  if (state.error) { sum.textContent = 'Could not load'; tbl.innerHTML = '<div style="background:#fff;border:1px solid #f0d6d6;border-radius:12px;padding:18px 20px;color:#a05252;font-size:14px">' + esc(state.error) + '</div>'; return; }
+  if (state.loading) { sum.textContent = 'Loading…'; tbl.innerHTML = '<div style="padding:48px;text-align:center;color:#64748B;font-size:14px">Loading staff from Airtable…</div>'; return; }
+  if (state.error) { sum.textContent = 'Could not load'; tbl.innerHTML = '<div style="background:#fff;border:1px solid #f0d6d6;border-radius:8px;padding:18px 20px;color:#a05252;font-size:14px">' + esc(state.error) + '</div>'; return; }
   const notes = [];
   if (state.preview) notes.push('Preview data — the live table loads on the deployed Netlify site.');
   if (!state.schema) notes.push('Column types could not be read (Airtable token is missing the schema.bases:read scope), so only plain text fields are editable and empty columns are hidden.');
-  note.innerHTML = notes.map(n => '<div style="background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:12px">' + esc(n) + '</div>').join('');
+  note.innerHTML = notes.map(n => '<div style="background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:6px;padding:10px 14px;font-size:13px;margin-bottom:12px">' + esc(n) + '</div>').join('');
   const list = visibleRecords();
   sum.textContent = list.length === state.records.length ? state.records.length + ' staff members' : list.length + ' of ' + state.records.length + ' staff members';
-  if (!list.length) { tbl.innerHTML = '<div style="padding:48px;text-align:center;color:#93a3a5;font-size:14px;background:#fff;border:1px solid #e2eaea;border-radius:12px">No staff members match “' + esc(state.query) + '”.</div>'; return; }
+  if (!list.length) { tbl.innerHTML = '<div style="padding:48px;text-align:center;color:#64748B;font-size:14px;background:#fff;border:1px solid #E2E8F0;border-radius:8px">No staff members match “' + esc(state.query) + '”.</div>'; return; }
   const arrow = n => state.sort && state.sort.name === n ? (state.sort.dir > 0 ? ' ↑' : ' ↓') : '';
   tbl.innerHTML = '<div class="tablewrap"><table><thead><tr>' +
     state.fields.map(f => '<th data-sort="' + esc(f.name) + '">' + esc(f.name) + arrow(f.name) + '</th>').join('') +
@@ -234,15 +245,15 @@ function renderModal() {
   const block = f => '<div style="display:flex;flex-direction:column;gap:6px"><div class="lbl">' + esc(f.name) + (f.editable ? '' : ' <span style="text-transform:none;letter-spacing:0;font-weight:500">· read-only</span>') + '</div>' + inputFor(f, m.vals[f.name], state.fields.indexOf(f)) + '</div>';
   const mount = document.getElementById('modal-mount');
   mount.innerHTML = '<div class="backdrop"><div class="modal">' +
-    '<div style="padding:22px 26px 16px;border-bottom:1px solid #eef3f3">' +
+    '<div style="padding:22px 26px 16px;border-bottom:1px solid #F1F5F9">' +
       '<div class="lbl" style="letter-spacing:0.1em;margin-bottom:6px">' + (m.rec ? 'Edit staff member' : 'Staff Members') + '</div>' +
       '<div style="font-size:17px;font-weight:600;line-height:1.35">' + esc(title) + '</div></div>' +
     '<div style="padding:20px 26px;display:flex;flex-direction:column;gap:16px;overflow:auto">' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px">' + editable.map(block).join('') + '</div>' +
-      (m.rec && computed.length ? '<div style="border-top:1px solid #eef3f3;padding-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px">' + computed.map(block).join('') + '</div>' : '') +
+      (m.rec && computed.length ? '<div style="border-top:1px solid #F1F5F9;padding-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px">' + computed.map(block).join('') + '</div>' : '') +
       '<div style="font-size:13px;color:#a05252;line-height:1.5' + (m.err ? '' : ';display:none') + '">' + esc(m.err) + '</div>' +
     '</div>' +
-    '<div style="padding:16px 26px 22px;border-top:1px solid #eef3f3;display:flex;justify-content:flex-end;gap:10px">' +
+    '<div style="padding:16px 26px 22px;border-top:1px solid #F1F5F9;display:flex;justify-content:flex-end;gap:10px">' +
       '<button id="m-cancel" class="btn-ghost">Cancel</button>' +
       '<button id="m-ok" class="btn" style="font-size:14px;padding:10px 20px">' + (m.busy ? 'Saving…' : m.rec ? 'Save changes' : 'Create staff member') + '</button>' +
     '</div></div></div>';

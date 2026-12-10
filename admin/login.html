@@ -8,59 +8,60 @@
 <title>SplatLab Admin — Sign in</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; background: #f4f7f7; font-family: 'DM Sans', sans-serif; color: #1e2a2c; display: flex; flex-direction: column; }
-  a, .link { color: #0d7186; font-weight: 600; }
-  a:hover, .link:hover { color: #095a6c; }
-  input, button { font-family: 'DM Sans', sans-serif; }
-  :focus-visible { outline: 2px solid #22b8cf; outline-offset: 2px; }
-  .topbar { background: #0d7186; padding: 14px 28px; display: flex; align-items: center; gap: 12px; }
+  body { margin: 0; min-height: 100vh; background: #F8FAFC; font-family: 'Nunito', sans-serif; color: #0F172A; display: flex; flex-direction: column; }
+  a, .link { color: #0B7A75; font-weight: 600; }
+  a:hover, .link:hover { color: #08605C; }
+  input, button { font-family: 'Nunito', sans-serif; }
+  :focus-visible { outline: 2px solid #0B7A75; outline-offset: 2px; }
+  .topbar { background: #0B7A75; padding: 14px 28px; display: flex; align-items: center; gap: 12px; }
   .brand { font-size: 17px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
   .tag { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,0.18); padding: 3px 8px; border-radius: 4px; }
   main { flex: 1; display: flex; align-items: flex-start; justify-content: center; padding: 64px 16px 48px; }
-  .card { width: 100%; max-width: 420px; background: #fff; border: 1px solid #e2eaea; border-radius: 16px; padding: 32px 30px 28px; box-shadow: 0 12px 40px rgba(16,38,42,0.08); }
-  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #5f7275; }
+  .card { width: 100%; max-width: 420px; background: #fff; border: 1px solid #E2E8F0; border-radius: 8px; padding: 32px 30px 28px; box-shadow: 0 12px 40px rgba(16,38,42,0.08); }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #64748B; }
   h1 { font-size: 24px; letter-spacing: -0.02em; margin: 6px 0 8px; }
-  .sub { font-size: 14px; line-height: 1.55; color: #4d6265; margin: 0 0 22px; }
-  label { display: block; font-size: 13px; font-weight: 600; color: #3b4b4d; margin: 0 0 6px; }
+  .sub { font-size: 14px; line-height: 1.55; color: #475569; margin: 0 0 22px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin: 0 0 6px; }
   .field { margin-bottom: 16px; }
-  .inp { width: 100%; padding: 11px 12px; font-size: 15px; border: 1.5px solid #cfdadb; border-radius: 10px; background: #fff; color: #1e2a2c; outline: none; }
-  .inp:focus { border-color: #22b8cf; }
+  .inp { width: 100%; padding: 11px 12px; font-size: 15px; border: 1.5px solid #E2E8F0; border-radius: 6px; background: #fff; color: #0F172A; outline: none; }
+  .inp:focus { border-color: #0B7A75; }
   .pw-wrap { position: relative; }
   .pw-wrap .inp { padding-right: 64px; }
-  .show { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: none; background: none; color: #0d7186; font-size: 13px; font-weight: 600; padding: 6px 8px; cursor: pointer; border-radius: 6px; }
+  .show { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: none; background: none; color: #0B7A75; font-size: 13px; font-weight: 600; padding: 6px 8px; cursor: pointer; border-radius: 6px; }
   .row { display: flex; justify-content: space-between; align-items: center; margin: -4px 0 18px; }
-  .btn { width: 100%; cursor: pointer; border: none; background: #0d7d94; color: #fff; font-size: 15px; font-weight: 600; padding: 12px 16px; border-radius: 10px; }
-  .btn:hover { background: #0a6376; }
+  .btn { width: 100%; cursor: pointer; border: none; background: #0B7A75; color: #fff; font-size: 15px; font-weight: 600; padding: 12px 16px; border-radius: 6px; }
+  .btn:hover { background: #08605C; }
   .btn[disabled] { opacity: 0.55; cursor: default; }
   .btn-text { border: none; background: none; padding: 0; font-size: 13px; cursor: pointer; }
-  .foot { margin-top: 22px; padding-top: 18px; border-top: 1px solid #eef3f3; font-size: 14px; color: #4d6265; text-align: center; }
-  .msg { font-size: 13px; line-height: 1.5; border-radius: 10px; padding: 11px 13px; margin-bottom: 16px; }
+  .foot { margin-top: 22px; padding-top: 18px; border-top: 1px solid #F1F5F9; font-size: 14px; color: #475569; text-align: center; }
+  .msg { font-size: 13px; line-height: 1.5; border-radius: 6px; padding: 11px 13px; margin-bottom: 16px; }
   .msg.err { background: #fdf0ee; border: 1px solid #f3cfc8; color: #9b2c1c; }
   .msg.ok { background: #eef8f1; border: 1px solid #cbe8d4; color: #22613a; }
-  .msg.info { background: #f2fafb; border: 1px solid #d9eef2; color: #2c5c66; }
-  .rules { list-style: none; padding: 0; margin: -6px 0 18px; font-size: 13px; color: #5f7275; }
+  .msg.info { background: #E9FDFC; border: 1px solid #C9F7F3; color: #08605C; }
+  .rules { list-style: none; padding: 0; margin: -6px 0 18px; font-size: 13px; color: #64748B; }
   .rules li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
-  .rules li::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #b8c6c7; flex: none; }
+  .rules li::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #CBD5E1; flex: none; }
   .rules li.met { color: #22613a; }
   .rules li.met::before { border-color: #2f8a52; background: #2f8a52 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.5 7.2l2.2 2.2 4.8-4.8' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
-  .mail-ico { width: 52px; height: 52px; border-radius: 14px; background: #e8f6f8; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
-  .email-pill { display: inline-block; font-weight: 600; color: #1e2a2c; background: #f0f4f4; border-radius: 6px; padding: 1px 6px; }
+  .mail-ico { width: 52px; height: 52px; border-radius: 8px; background: #E9FDFC; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+  .email-pill { display: inline-block; font-weight: 600; color: #0F172A; background: #F1F5F9; border-radius: 6px; padding: 1px 6px; }
   .steps { display: flex; gap: 6px; margin-bottom: 18px; }
-  .steps span { flex: 1; height: 4px; border-radius: 4px; background: #e2eaea; }
-  .steps span.on { background: #0d7d94; }
-  .preview { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: #10343b; color: #fff; border-radius: 12px; padding: 8px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); box-shadow: 0 12px 30px rgba(9,40,46,0.3); font-size: 12px; z-index: 50; }
+  .steps span { flex: 1; height: 4px; border-radius: 4px; background: #E2E8F0; }
+  .steps span.on { background: #0B7A75; }
+  .preview { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: #0F172A; color: #fff; border-radius: 8px; padding: 8px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); box-shadow: 0 12px 30px rgba(9,40,46,0.3); font-size: 12px; z-index: 50; }
   .preview b { padding: 6px 8px; opacity: 0.8; font-weight: 600; }
   .preview button { border: none; background: rgba(255,255,255,0.12); color: #fff; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
-  .preview button.on { background: #22b8cf; color: #08262c; }
+  .preview button.on { background: #0B7A75; color: #0F172A; }
   [hidden] { display: none !important; }
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <div class="topbar">
-  <div class="brand">SplatLab · Event Survey</div>
+  <div class="brand" style="display:flex;align-items:center;gap:10px;font-family:'Fredoka',sans-serif;font-weight:600"><img src="splat-mark.png" alt="" style="width:30px;height:28px;object-fit:contain">Splat Lab · Admin</div>
   <div class="tag">Admin</div>
 </div>
 
@@ -116,13 +117,12 @@
     <section data-view="sent" hidden>
       <div class="steps" aria-hidden="true"><span class="on"></span><span class="on"></span><span></span></div>
       <div class="mail-ico" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0d7186" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0B7A75" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
       </div>
       <div class="eyebrow" data-slot="sent-eyebrow">Register · Step 2 of 3</div>
       <h1>Check your email</h1>
       <p class="sub">If <span class="email-pill" data-slot="sent-email"></span> has access to the portal, a verification link is on its way. Open it to create your password.</p>
-      <div class="msg info">The link works once and expires in 30 minutes. Check the Spam folder if you don't see it.</div>
-      <button class="btn" type="button" data-go="signin">Back to sign in</button>
+      <div class="msg info">The link works once and expires in 30 minutes. Check the Spam folder if you don't see it.</div>      <button class="btn" type="button" data-go="signin">Back to sign in</button>
       <div class="foot">No email? <button class="btn-text link" type="button" id="resend" style="font-size:14px">Send again</button></div>
     </section>
 
