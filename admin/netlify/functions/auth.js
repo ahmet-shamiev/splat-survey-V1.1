@@ -140,13 +140,15 @@ async function gmailToken(sub) {
 }
 
 async function sendMail({ to, subject, html, text, link }) {
-  if (process.env.AUTH_EMAIL_WEBHOOK) {
-    const r = await fetch(process.env.AUTH_EMAIL_WEBHOOK, {
+  const hook = (process.env.AUTH_EMAIL_WEBHOOK || '').trim().replace(/^["']|["']$/g, '');
+  if (hook) {
+    const r = await fetch(hook, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ to, subject, html, text, link })
     });
-    if (!r.ok) throw new Error('Email webhook error ' + r.status);
-    return;
+    const reply = (await r.text().catch(() => '')).slice(0, 120);
+    if (!r.ok) throw new Error('Email webhook error ' + r.status + ' ' + reply);
+    return `webhook …${hook.slice(-20)} answered ${r.status} ${reply}`;
   }
   const from = process.env.AUTH_MAIL_FROM || process.env.GOOGLE_IMPERSONATE;
   const token = await gmailToken(from);
@@ -171,6 +173,7 @@ async function sendMail({ to, subject, html, text, link }) {
     const d = await r.json().catch(() => ({}));
     throw new Error('Gmail send error: ' + ((d.error && d.error.message) || r.status));
   }
+  return 'gmail as ' + from;
 }
 
 function linkEmail(mode, link) {
