@@ -315,6 +315,14 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp
 // Events without a usable date show "TBD" and group under "Date TBD".
 const validISO = iso => !!iso && !isNaN(new Date(iso + 'T12:00:00'));
 const fmtDate = iso => validISO(iso) ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' }) : 'TBD';
+// '15:00' -> '3:00pm' (event start / end time on the cards)
+const fmtClock = t => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); if (!m) return ''; const h = +m[1]; return ((h % 12) || 12) + ':' + m[2] + (h >= 12 ? 'pm' : 'am'); };
+// Dated events first, soonest first; events with no date (TBD) after them, newest created first.
+const byEventOrder = (a, b) => {
+  if (a.date && b.date) return a.date.localeCompare(b.date);
+  if (a.date || b.date) return a.date ? -1 : 1;
+  return String(b.created || '').localeCompare(String(a.created || ''));
+};
 const monthLabel = iso => validISO(iso) ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month:'long', year:'numeric' }).toUpperCase() : 'DATE TBD';
 
 // Slots pill: "Track Users Count" (signed-up users) against "Event Users Limit".
@@ -386,8 +394,9 @@ function render() {
       const card = el('<div class="card"></div>');
       card.appendChild(el(`
         <div style="flex:1;min-width:260px">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+          <div style="display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:6px">
             <div style="font-size:13px;font-weight:600;color:#0B7A75;font-family:'JetBrains Mono',monospace">${esc(fmtDate(e.date))}</div>
+            ${e.start ? `<div style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;color:#475569;font-family:'JetBrains Mono',monospace"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>${esc(fmtClock(e.start))}${e.end ? '–' + esc(fmtClock(e.end)) : ''}</div>` : ''}
             ${(e.dateIds || []).length > 1 ? '<div style="font-size:12px;color:#64748B">+' + ((e.dateIds || []).length - 1) + ' more date' + ((e.dateIds || []).length > 2 ? 's' : '') + '</div>' : ''}
             <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:#e4f7ec;color:#2f7a52">Active</div>
           </div>
@@ -1417,7 +1426,7 @@ function renderEditEvent() {
         const upcoming = e.dates.filter(d => d && d >= todayIso).sort();
         e.date = upcoming[0] || e.dates.filter(Boolean).sort()[0] || '';
         // Keep the list sorted by date after a change.
-        state.events.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+        state.events.sort(byEventOrder);
       }
       const all = ALL_EVENTS.find(x => x.id === e.id);
       if (all) { all.status = m.status; all.limit = m.limit; }
