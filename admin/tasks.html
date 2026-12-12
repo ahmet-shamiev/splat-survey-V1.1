@@ -112,7 +112,7 @@
 
 <script>
 const API = '/.netlify/functions/airtable';
-const state = { tasks: [], loading: true, error: null, preview: false, tab: 'needs', query: '', open: new Set(), modal: null };
+const state = { tasks: [], taskFields: {}, loading: true, error: null, preview: false, tab: 'needs', query: '', open: new Set(), modal: null };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const todayISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const fmtDay = iso => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : 'TBD';
@@ -137,7 +137,7 @@ async function getJSON(url, init) {
 function previewTasks() {
   const ev = (id, date, staff, users) => ({ id, date, status: 'Active', start: '11:00', end: '13:00', limit: 40, users, brief: 'Bring 4 station kits.', calendarType: 'Special Events Calendar', staff });
   return [
-    { id: 'recPreviewTask001', name: 'MS 137 - Slime Party', booking: 'MS 137 booking', details: 'Slime Party. 2 stations, per DOE period, 24 student(s).', created: '2026-12-07T10:00:00Z', events: [] },
+    { id: 'recPreviewTask001', name: 'MS 137 - Slime Party', booking: 'MS 137 booking', details: 'Slime Party. 2 stations, per DOE period, 24 student(s).', created: '2026-12-07T10:00:00Z', notes: '', prompt: '', desc: '', glance: '', glanceIds: [], glanceUrl: '', events: [] },
     { id: 'recPreviewTask002', name: 'PS 81Q - Pop-Up', booking: 'PS 81Q booking', details: 'Pop-Up visit. 4 stations, 45 min, 10 classroom(s).', created: '2026-12-05T10:00:00Z',
       events: [ev('recPreviewEvt001', '2027-01-12', 2, 18), ev('recPreviewEvt002', '2027-01-14', 0, 6)] }
   ];
@@ -147,7 +147,7 @@ async function load() {
   state.loading = true; state.error = null; render();
   try {
     const d = await getJSON(API + '?resource=tasks');
-    state.tasks = d.tasks || []; state.preview = false;
+    state.tasks = d.tasks || []; state.taskFields = d.taskFields || {}; state.preview = false;
   } catch (err) {
     if (err.notDeployed) { state.tasks = previewTasks(); state.preview = true; }
     else state.error = err.message;
@@ -187,7 +187,7 @@ function render() {
         ' · ' + days.filter(e => e.staff).length + ' of ' + days.length + ' staffed'
       : 'No days chosen yet';
     const rows = days.map(e => '<div class="day"><div style="font-weight:600">' + esc(fmtDay(e.date)) + '</div>' +
-      '<div style="font-family:\'DM Mono\',monospace;color:#475569">' + esc(fmtTime(e.start)) + (e.end ? ' to ' + esc(fmtTime(e.end)) : '') + '</div>' +
+      '<div style="font-family:\'JetBrains Mono\',monospace;color:#475569">' + esc(fmtTime(e.start)) + (e.end ? ' to ' + esc(fmtTime(e.end)) : '') + '</div>' +
       '<div style="color:#475569">' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up</div>' +
       '<div><span class="pill" style="background:' + (e.staff ? '#eef2f7' : '#fdf1e7') + ';color:' + (e.staff ? '#4a5b73' : '#9a6234') + '">' + (e.staff ? e.staff + ' staff' : 'No staff') + '</span></div></div>').join('');
     return '<div class="card"><div style="min-width:0">' +
@@ -196,15 +196,22 @@ function render() {
         (t.booking ? '<span style="font-size:12px;color:#64748B">Booking: ' + esc(t.booking) + '</span>' : '') + '</div>' +
       '<div style="font-size:16px;font-weight:600">' + esc(t.name) + '</div>' +
       (t.details ? '<div style="font-size:13px;color:#475569;margin-top:4px;line-height:1.5">' + esc(t.details) + '</div>' : '') +
+      (t.glance || t.glanceUrl || t.desc ? '<div style="display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:12px">' +
+        (t.glance ? '<span class="pill" style="background:#F1F5F9;color:#475569">Glance: ' + esc(t.glance) + '</span>' : '') +
+        (t.glanceUrl ? '<a href="' + esc(t.glanceUrl) + '" target="_blank" rel="noopener" style="font-weight:600">Open guide ↗</a>' : '') +
+        (t.desc ? '<span style="color:#16A34A;font-weight:600">Description ready</span>' : '<span style="color:#9a6234;font-weight:600">No description yet</span>') +
+      '</div>' : '') +
       '<div style="font-size:13px;color:#64748B;margin-top:8px">' + esc(summary) +
         (days.length ? ' · <a href="#" data-toggle="' + t.id + '">' + (open ? 'Hide days' : 'Show days') + '</a>' : '') + '</div>' +
       (open && days.length ? '<div class="days">' + rows + '</div>' : '') +
       '</div><div style="display:flex;flex-direction:column;gap:8px">' +
       '<button class="btn" data-schedule="' + t.id + '">' + (days.length ? 'Edit days' : 'Choose days') + '</button>' +
+      '<button class="btn-ghost" data-details="' + t.id + '">Task details</button>' +
       '</div></div>';
   }).join('');
   list.querySelectorAll('[data-toggle]').forEach(a => a.onclick = e => { e.preventDefault(); const id = a.dataset.toggle; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); });
   list.querySelectorAll('[data-schedule]').forEach(b => b.onclick = () => openSchedule(state.tasks.find(t => t.id === b.dataset.schedule)));
+  list.querySelectorAll('[data-details]').forEach(b => b.onclick = () => openDetails(state.tasks.find(t => t.id === b.dataset.details)));
 }
 
 // ---------- Choose days pop-up ----------
@@ -219,7 +226,7 @@ function openSchedule(task) {
     pick: '',
     start: first.start || '', end: first.end || '',
     limit: first.limit ? String(first.limit) : '',
-    brief: first.brief || '',
+    brief: first.brief || task.desc || '',
     calendar: (window.calendarOf(first.calendarType) || {}).value || ''
   };
   renderModal();
@@ -311,6 +318,120 @@ function renderModal() {
   $('#s-cancel').onclick = closeModal;
   mount.querySelector('.backdrop').onclick = e => { if (e.target.classList.contains('backdrop') && !m.busy) closeModal(); };
   $('#s-ok').onclick = () => { if (canSave) save(); };
+}
+
+// ---------- Task details pop-up: the Airtable Task fields, editable here ----------
+function openDetails(task) {
+  state.modal = { kind: 'details', task, busy: false, gen: false, err: '',
+    notes: task.notes || '', prompt: task.prompt || '', desc: task.desc || '',
+    glance: (task.glanceIds && task.glanceIds[0]) || task.glance || '' };
+  renderDetails();
+}
+function renderDetails() {
+  const m = state.modal; if (!m || m.kind !== 'details') return;
+  const t = m.task, F = state.taskFields || {};
+  const has = k => !(F[k] && F[k].missing);
+  const opts = k => (F[k] && F[k].options) || [];
+  const glanceIsLink = F.glance && F.glance.type === 'multipleRecordLinks';
+  const startGlance = glanceIsLink ? ((t.glanceIds && t.glanceIds[0]) || '') : (t.glance || '');
+  const changed = m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance;
+  const select = (id, key, value, empty) => {
+    const list = opts(key).slice();
+    if (value && !list.some(o => o.value === value)) list.unshift({ value, label: glanceIsLink && key === 'glance' ? (t.glance || value) : value });
+    return '<select class="inp" id="' + id + '"><option value="">' + empty + '</option>' +
+      list.map(o => '<option value="' + esc(o.value) + '"' + (o.value === value ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select>';
+  };
+  const lbl = (text, hint) => '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span class="lbl">' + text + '</span>' + (hint ? '<span style="font-size:12px;color:#64748B">' + hint + '</span>' : '') + '</div>';
+  const mount = document.getElementById('modal-mount');
+  mount.innerHTML = '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Task details">' +
+    '<div style="padding:20px 24px 14px;border-bottom:1px solid #F1F5F9">' +
+      '<div class="lbl" style="margin-bottom:6px">Task details</div>' +
+      '<div style="font-size:17px;font-weight:600;line-height:1.35">' + esc(t.name) + '</div>' +
+      (t.booking ? '<div style="font-size:12px;color:#64748B;margin-top:4px">Booking: ' + esc(t.booking) + '</div>' : '') +
+    '</div>' +
+    '<div style="padding:16px 24px;display:flex;flex-direction:column;gap:14px;overflow:auto">' +
+      '<div class="sec">' + lbl('Booking details', 'From the booking · read only') +
+        '<div style="font-size:14px;color:#0F172A;line-height:1.5;background:#F8FAFC;border-radius:6px;padding:10px 12px">' + esc(t.details || 'No booking details') + '</div></div>' +
+      '<div class="sec">' + lbl('Meeting notes and description') +
+        (has('notes') ? '<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:600">Meeting notes</span><textarea class="inp" id="d-notes" rows="4" style="resize:vertical" placeholder="Notes from the call with the school">' + esc(m.notes) + '</textarea></label>' : '') +
+        '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">' +
+          (has('prompt') ? '<label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:200px"><span style="font-size:13px;font-weight:600">Prompt type</span>' + select('d-prompt', 'prompt', m.prompt, 'Choose…') + '</label>' : '') +
+          (has('generate') ? '<button type="button" class="btn-ghost" id="d-gen"' + (m.busy || m.gen ? ' disabled style="opacity:0.6"' : '') + '>' + (m.gen ? 'Generating…' : 'Generate description') + '</button>' : '') +
+        '</div>' +
+        (m.gen ? '<div style="font-size:12px;color:#64748B">Airtable is writing the description. It appears here when ready, usually within a minute.</div>' : '') +
+        (has('desc') ? '<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:600">Task description</span><textarea class="inp" id="d-desc" rows="6" style="resize:vertical" placeholder="Generate it from the notes, or write it here">' + esc(m.desc) + '</textarea></label>' : '') +
+      '</div>' +
+      (has('glance') || t.glanceUrl ? '<div class="sec">' + lbl('Project glance') +
+        '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+          (has('glance') ? '<div style="flex:1;min-width:200px">' + select('d-glance', 'glance', m.glance, 'Not set') + '</div>' : '') +
+          (t.glanceUrl ? '<a class="btn-ghost" href="' + esc(t.glanceUrl) + '" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;height:38px;box-sizing:border-box">Open guide ↗</a>' : '<span style="font-size:12px;color:#64748B">The guide link shows after saving a glance.</span>') +
+        '</div></div>' : '') +
+      '<div style="font-size:12px;color:#64748B">Days are chosen with “' + (activeDays(t).length ? 'Edit days' : 'Choose days') + '”. The description is used as the event brief there.</div>' +
+      '<div style="font-size:13px;color:#a05252' + (m.err ? '' : ';display:none') + '">' + esc(m.err) + '</div>' +
+    '</div>' +
+    '<div style="padding:12px 24px 18px;border-top:1px solid #F1F5F9;display:flex;justify-content:flex-end;gap:10px">' +
+      '<button id="d-cancel" class="btn-ghost">Close</button>' +
+      '<button id="d-save" class="btn"' + (changed && !m.busy ? '' : ' disabled') + '>' + (m.busy ? 'Saving…' : 'Save to Airtable') + '</button>' +
+    '</div></div></div>';
+  const $ = q => mount.querySelector(q);
+  if ($('#d-notes')) $('#d-notes').oninput = e => { m.notes = e.target.value; syncSave(); };
+  if ($('#d-desc')) $('#d-desc').oninput = e => { m.desc = e.target.value; syncSave(); };
+  if ($('#d-prompt')) $('#d-prompt').onchange = e => { m.prompt = e.target.value; renderDetails(); };
+  if ($('#d-glance')) $('#d-glance').onchange = e => { m.glance = e.target.value; renderDetails(); };
+  if ($('#d-gen')) $('#d-gen').onclick = generateDesc;
+  $('#d-cancel').onclick = () => { if (!m.busy) { closeModal(); if (m.dirtyList) render(); } };
+  $('#d-save').onclick = () => saveDetails();
+  mount.querySelector('.backdrop').onclick = e => { if (e.target.classList.contains('backdrop') && !m.busy) closeModal(); };
+  // Typing re-checks the Save button without redrawing (keeps the cursor in place).
+  function syncSave() {
+    const ch = m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance;
+    $('#d-save').disabled = !ch || m.busy;
+  }
+}
+function detailsPayload(m) {
+  const t = m.task, F = state.taskFields || {}, body = { taskId: t.id };
+  const glanceIsLink = F.glance && F.glance.type === 'multipleRecordLinks';
+  if (m.notes !== (t.notes || '')) body.notes = m.notes;
+  if (m.prompt !== (t.prompt || '')) body.prompt = m.prompt;
+  if (m.desc !== (t.desc || '')) body.desc = m.desc;
+  if (m.glance !== (glanceIsLink ? ((t.glanceIds && t.glanceIds[0]) || '') : (t.glance || ''))) body.glance = m.glance;
+  return body;
+}
+function applyTask(m, fresh) {
+  Object.assign(m.task, fresh);
+  m.notes = fresh.notes; m.prompt = fresh.prompt; m.desc = fresh.desc;
+  m.glance = (fresh.glanceIds && fresh.glanceIds[0]) || fresh.glance || '';
+  m.dirtyList = true;
+}
+async function saveDetails() {
+  const m = state.modal; if (!m || m.busy) return;
+  if (state.preview) { m.err = 'Saving is disabled in preview mode.'; renderDetails(); return; }
+  m.busy = true; m.err = ''; renderDetails();
+  try {
+    const fresh = await getJSON(API + '?resource=task', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(detailsPayload(m)) });
+    applyTask(m, fresh); m.busy = false; renderDetails(); render(); toast('Task saved');
+  } catch (err) { m.busy = false; m.err = 'Could not save: ' + err.message; renderDetails(); }
+}
+// Saves notes and prompt type, ticks "Generate Description" so the Airtable automation runs,
+// then checks the task every 4 seconds (up to 90 s) until the description changes.
+async function generateDesc() {
+  const m = state.modal; if (!m || m.busy || m.gen) return;
+  if (state.preview) { m.err = 'Generating is disabled in preview mode.'; renderDetails(); return; }
+  if (state.taskFields.prompt && !state.taskFields.prompt.missing && !m.prompt) { m.err = 'Choose a prompt type first.'; renderDetails(); return; }
+  m.gen = true; m.err = ''; renderDetails();
+  const before = m.task.desc || '';
+  try {
+    const body = detailsPayload(m); body.generate = true;
+    const fresh = await getJSON(API + '?resource=task', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    applyTask(m, fresh); renderDetails();
+    for (let i = 0; i < 22; i++) {
+      await new Promise(r => setTimeout(r, 4000));
+      if (state.modal !== m) return;
+      const now = await getJSON(API + '?resource=task&id=' + encodeURIComponent(m.task.id));
+      if ((now.desc || '') !== before && now.desc) { applyTask(m, now); m.gen = false; renderDetails(); render(); toast('Description ready'); return; }
+    }
+    m.gen = false; m.err = 'No new description yet. Close and press Refresh in a minute, or check the automation in Airtable.'; renderDetails();
+  } catch (err) { m.gen = false; m.err = 'Could not start: ' + err.message; renderDetails(); }
 }
 
 async function save() {
