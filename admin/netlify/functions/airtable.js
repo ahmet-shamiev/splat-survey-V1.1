@@ -749,6 +749,8 @@ async function eventsByIds(ids) {
   }));
 }
 
+// '"A, B"' -> 'A, B' (Airtable's text format quotes values that hold commas).
+const unquote = v => { const t = String(v || '').trim(); return /^".*"$/s.test(t) ? t.slice(1, -1).replace(/""/g, '"') : t; };
 async function getTasks() {
   const shape = await taskShape();
   const [raw, str] = await Promise.all([listAll(T_TASKS, 'pageSize=100'), listAll(T_TASKS, 'pageSize=100' + STR)]);
@@ -761,9 +763,11 @@ async function getTasks() {
     const d = disp.get(r.id) || {};
     return {
       id: r.id,
-      name: String((shape.primary && d[shape.primary]) || d['Name'] || d[TASK_DETAILS] || 'Task'),
+      // Raw value first: the text format wraps any value with a comma in "quotes" (CSV style).
+      name: unquote(typeof r.fields[shape.primary] === 'string' ? r.fields[shape.primary]
+        : String((shape.primary && d[shape.primary]) || d['Name'] || d[TASK_DETAILS] || 'Task')),
       details: String(d[TASK_DETAILS] || ''),
-      booking: String(d[shape.booking] || ''),
+      booking: unquote(d[shape.booking]),
       created: r.createdTime,
       ...taskExtras(r, d),
       events: [].concat(r.fields[TASK_EVENTS_LINK] || []).map(id => evMap.get(id)).filter(Boolean)
