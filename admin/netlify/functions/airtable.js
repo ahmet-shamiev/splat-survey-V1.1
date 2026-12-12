@@ -665,6 +665,15 @@ const EVENT_TASK_LINK = process.env.AIRTABLE_EVENT_TASK_FIELD || 'Task';
 const EVENT_BOOKING_LINK = process.env.AIRTABLE_EVENT_BOOKING_FIELD || 'Booking';
 const EVENT_START = process.env.AIRTABLE_EVENT_START_FIELD || 'Event Start Time';
 const EVENT_END = process.env.AIRTABLE_EVENT_END_FIELD || 'Event End Time';
+// Extra Task fields shown and edited on the Tasks page (names as in Airtable; change with env vars).
+const TASK_F = {
+  notes:    process.env.AIRTABLE_TASK_NOTES_FIELD    || 'Meeting Notes',
+  prompt:   process.env.AIRTABLE_TASK_PROMPT_FIELD   || 'Promt Type',
+  generate: process.env.AIRTABLE_TASK_GENERATE_FIELD || 'Generate Description',
+  desc:     process.env.AIRTABLE_TASK_DESC_FIELD     || 'Task Description',
+  glance:   process.env.AIRTABLE_TASK_GLANCE_FIELD   || 'Project Glance',
+  glanceLink: process.env.AIRTABLE_TASK_GLANCE_LINK_FIELD || 'Glance Link'
+};
 // Category written on every event made from a Task (Task => Events flow only).
 const TASK_EVENT_CATEGORY = process.env.AIRTABLE_TASK_EVENT_CATEGORY || 'Pop-Up';
 const STR = '&cellFormat=string&timeZone=America%2FNew_York&userLocale=en-us';
@@ -756,11 +765,86 @@ async function getTasks() {
       details: String(d[TASK_DETAILS] || ''),
       booking: String(d[shape.booking] || ''),
       created: r.createdTime,
+      ...taskExtras(r, d),
       events: [].concat(r.fields[TASK_EVENTS_LINK] || []).map(id => evMap.get(id)).filter(Boolean)
         .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))
     };
   }).sort((a, b) => b.created.localeCompare(a.created));
-  return { tasks };
+  return { tasks, taskFields: await taskFieldInfo() };
+}
+
+// The extra fields of one task. r = raw record (ids, objects), d = the same record as text.
+function taskExtras(r, d) {
+  const raw = r.fields, link = raw[TASK_F.glanceLink];
+  const glanceRaw = raw[TASK_F.glance];
+  return {
+    notes: String(raw[TASK_F.notes] || ''),
+    prompt: String(d[TASK_F.prompt] || ''),
+    generate: raw[TASK_F.generate] === true,
+    desc: String(d[TASK_F.desc] || ''),
+    glance: String(d[TASK_F.glance] || ''),
+    glanceIds: Array.isArray(glanceRaw) && typeof glanceRaw[0] === 'string' && /^rec/.test(glanceRaw[0]) ? glanceRaw : [],
+    // A button field comes as { label, url }; a URL or formula field as text.
+    glanceUrl: (link && typeof link === 'object' && link.url) || (typeof link === 'string' && /^https?:\/\//.test(link) ? link : '')
+  };
+}
+
+// Field types and dropdown options for Promt Type and Project Glance, from the base schema.
+async function taskFieldInfo() {
+  const info = {};
+  try {
+    const meta = await baseMeta();
+    const t = findTable(meta, T_TASKS);
+    if (!t) return info;
+    for (const [key, name] of Object.entries(TASK_F)) {
+      const fl = t.fields.find(x => x.name === name);
+      if (!fl) { info[key] = { missing: true }; continue; }
+      const out = { type: fl.type };
+      if (['singleSelect', 'multipleSelects'].includes(fl.type)) out.options = (fl.options.choices || []).map(c => ({ value: c.name, label: c.name }));
+      if (fl.type === 'multipleRecordLinks' && fl.options) {
+        const lt = findTable(meta, fl.options.linkedTableId);
+        const pf = lt && (lt.fields.find(x => x.id === lt.primaryFieldId) || {}).name;
+        if (lt && pf) {
+          const recs = await listAll(lt.id, 'pageSize=100' + STR + '&fields%5B%5D=' + encodeURIComponent(pf)).catch(() => []);
+          out.options = recs.map(x => ({ value: x.id, label: String(x.fields[pf] || x.id) })).sort((a, b) => a.label.localeCompare(b.label));
+        }
+      }
+      info[key] = out;
+    }
+  } catch (e) { console.error('[task fields]', e.message); }
+  return info;
+}
+
+async function getTask(id) {
+  if (!/^rec[A-Za-z0-9]{14}$/.test(String(id || ''))) throw Object.assign(new Error('id is required'), { status: 400 });
+  const [raw, str] = await Promise.all([at(api(T_TASKS) + '/' + id), at(api(T_TASKS) + '/' + id + '?' + STR.slice(1))]);
+  return { id, ...taskExtras(raw, str.fields || {}) };
+}
+
+// Save the editable task fields. payload: { taskId, notes?, prompt?, desc?, glance?, generate? }
+// glance is an option name (select) or a record id (linked field), or '' to clear.
+async function updateTask(p) {
+  if (!/^rec[A-Za-z0-9]{14}$/.test(String(p.taskId || ''))) throw Object.assign(new Error('taskId is required'), { status: 400 });
+  const info = await taskFieldInfo();
+  const fields = {};
+  const set = (key, value) => { if (info[key] && info[key].missing) throw Object.assign(new Error('The Tasks table has no field "' + TASK_F[key] + '"'), { status: 422 }); fields[TASK_F[key]] = value; };
+  if (p.notes !== undefined) set('notes', String(p.notes));
+  if (p.desc !== undefined) set('desc', String(p.desc));
+  if (p.prompt !== undefined) set('prompt', p.prompt ? (info.prompt && info.prompt.type === 'multipleSelects' ? [String(p.prompt)] : String(p.prompt)) : null);
+  if (p.glance !== undefined) {
+    const t = info.glance && info.glance.type;
+    set('glance', !p.glance ? (t === 'multipleRecordLinks' || t === 'multipleSelects' ? [] : null)
+      : t === 'multipleRecordLinks' || t === 'multipleSelects' ? [String(p.glance)] : String(p.glance));
+  }
+  if (p.generate !== undefined) set('generate', !!p.generate);
+  if (!Object.keys(fields).length) throw Object.assign(new Error('Nothing to save'), { status: 400 });
+  try {
+    await at(api(T_TASKS) + '/' + p.taskId, { method: 'PATCH', body: JSON.stringify({ fields, typecast: true }) });
+  } catch (e) {
+    if (e.status === 422) throw Object.assign(new Error('Airtable refused the change: ' + e.message + '. Check that the field is editable, not a formula or AI field.'), { status: 422 });
+    throw e;
+  }
+  return getTask(p.taskId);
 }
 
 // The first Date record for each day, all days: Map iso -> id. Plus the table, to add missing days.
@@ -919,6 +1003,10 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers, body: JSON.stringify({ staff: await createStaffMember(JSON.parse(event.body || '{}')) }) };
     if (event.httpMethod === 'GET' && resource === 'tasks')
       return { statusCode: 200, headers, body: JSON.stringify(await getTasks()) };
+    if (event.httpMethod === 'GET' && resource === 'task')
+      return { statusCode: 200, headers, body: JSON.stringify(await getTask((event.queryStringParameters || {}).id)) };
+    if (event.httpMethod === 'PATCH' && resource === 'task')
+      return { statusCode: 200, headers, body: JSON.stringify(await updateTask(JSON.parse(event.body || '{}'))) };
     if (event.httpMethod === 'POST' && resource === 'task-schedule')
       return { statusCode: 200, headers, body: JSON.stringify(await scheduleTask(JSON.parse(event.body || '{}'))) };
     if (event.httpMethod === 'GET' && resource === 'date-options')
