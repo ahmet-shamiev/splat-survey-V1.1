@@ -790,6 +790,8 @@ function taskExtras(r, d, info) {
     generate: raw[N('generate')] === true,
     desc: String(d[N('desc')] || ''),
     glance: unquote(d[N('glance')]),
+    // Airtable's own "Created Date" field, if the table has one (else the page uses the record's created time).
+    createdDate: typeof raw['Created Date'] === 'string' ? raw['Created Date'] : '',
     glanceIds: Array.isArray(glanceRaw) && typeof glanceRaw[0] === 'string' && /^rec/.test(glanceRaw[0]) ? glanceRaw : [],
     // A button field comes as { label, url }; a URL or formula field as text.
     glanceUrl: (link && typeof link === 'object' && link.url) || (typeof link === 'string' && /^https?:\/\//.test(link) ? link : '')
