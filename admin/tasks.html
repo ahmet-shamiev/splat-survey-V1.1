@@ -50,6 +50,12 @@
   .chip button { cursor:pointer; border:none; background:rgba(0,0,0,0.06); color:inherit; width:20px; height:20px; border-radius:50%; font-size:13px; line-height:1; }
   .chip.off { background:#f7eded; color:#a05252; text-decoration:line-through; }
   .grid2 { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; }
+  .md { font-size:14px; line-height:1.55; color:#0F172A; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:12px 14px; max-height:340px; overflow:auto; }
+  .md p { margin:0 0 10px; } .md p:last-child { margin-bottom:0; }
+  .md h4 { margin:12px 0 6px; font-size:14px; font-weight:700; } .md h4.md-h1 { font-size:16px; } .md h4:first-child { margin-top:0; }
+  .md ul, .md ol { margin:0 0 10px; padding-left:20px; } .md li { margin:2px 0; }
+  .md code { font-family:'JetBrains Mono',monospace; font-size:12.5px; background:#F1F5F9; padding:1px 4px; border-radius:4px; }
+  .md hr { border:none; border-top:1px solid #E2E8F0; margin:12px 0; }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#0F172A; color:#fff; padding:14px 20px; border-radius:8px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
   @media (max-width: 720px) {
     .topbar { padding:12px 16px; }
@@ -320,9 +326,38 @@ function renderModal() {
   $('#s-ok').onclick = () => { if (canSave) save(); };
 }
 
+// ---------- Small, safe Markdown renderer for the Task description ----------
+// Escapes everything first, then turns **bold**, *italic*, `code`, [links](https://…), # headings and lists into HTML.
+function mdInline(t) {
+  return t
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+function renderMarkdown(src) {
+  const lines = esc(src || '').replace(/\r/g, '').split('\n');
+  let html = '', list = null, para = [];
+  const flushPara = () => { if (para.length) { html += '<p>' + para.map(mdInline).join('<br>') + '</p>'; para = []; } };
+  const closeList = () => { if (list) { html += '</' + list + '>'; list = null; } };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    let m;
+    if (!line.trim()) { flushPara(); closeList(); continue; }
+    if ((m = line.match(/^\s*(#{1,4})\s+(.*)$/))) { flushPara(); closeList(); html += '<h4 class="md-h' + m[1].length + '">' + mdInline(m[2]) + '</h4>'; continue; }
+    if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) { flushPara(); if (list !== 'ul') { closeList(); html += '<ul>'; list = 'ul'; } html += '<li>' + mdInline(m[1]) + '</li>'; continue; }
+    if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { flushPara(); if (list !== 'ol') { closeList(); html += '<ol>'; list = 'ol'; } html += '<li>' + mdInline(m[1]) + '</li>'; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { flushPara(); closeList(); html += '<hr>'; continue; }
+    closeList(); para.push(line);
+  }
+  flushPara(); closeList();
+  return html || '<p style="color:#64748B">No description yet.</p>';
+}
+
 // ---------- Task details pop-up: the Airtable Task fields, editable here ----------
 function openDetails(task) {
-  state.modal = { kind: 'details', task, busy: false, gen: false, err: '',
+  state.modal = { kind: 'details', task, busy: false, gen: false, err: '', descEdit: false,
     notes: task.notes || '', prompt: task.prompt || '', desc: task.desc || '',
     glance: (task.glanceIds && task.glanceIds[0]) || task.glance || '' };
   renderDetails();
@@ -358,13 +393,20 @@ function renderDetails() {
           (has('prompt') ? '<label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:200px"><span style="font-size:13px;font-weight:600">Prompt type</span>' + select('d-prompt', 'prompt', m.prompt, 'Choose…') + '</label>' : '') +
           (has('generate') ? '<button type="button" class="btn-ghost" id="d-gen"' + (m.busy || m.gen ? ' disabled style="opacity:0.6"' : '') + '>' + (m.gen ? 'Generating…' : 'Generate description') + '</button>' : '') +
         '</div>' +
-        (m.gen ? '<div style="font-size:12px;color:#64748B">Airtable is writing the description. It appears here when ready, usually within a minute.</div>' : '') +
-        (has('desc') ? '<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:600">Task description</span><textarea class="inp" id="d-desc" rows="6" style="resize:vertical" placeholder="Generate it from the notes, or write it here">' + esc(m.desc) + '</textarea></label>' : '') +
+        (m.gen ? '<div style="font-size:12px;color:#64748B">Airtable is writing the description and updating Asana. It appears here by itself when ready, no need to refresh.</div>' : '') +
+        (has('desc') ? '<div style="display:flex;flex-direction:column;gap:6px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:13px;font-weight:600">Task description</span>' +
+            '<div class="seg" role="group" aria-label="Description view"><button type="button" data-desc-mode="view" class="' + (m.descEdit ? '' : 'on') + '" style="padding:5px 10px;font-size:12px">Preview</button><button type="button" data-desc-mode="edit" class="' + (m.descEdit ? 'on' : '') + '" style="padding:5px 10px;font-size:12px">Edit</button></div></div>' +
+          (m.descEdit
+            ? '<textarea class="inp" id="d-desc" rows="12" style="resize:vertical;font-family:\'JetBrains Mono\',monospace;font-size:12.5px;line-height:1.5" placeholder="Generate it from the notes, or write it here. **bold**, - lists and # headings work.">' + esc(m.desc) + '</textarea>'
+            : '<div class="md">' + renderMarkdown(m.desc) + '</div>') +
+        '</div>' : '') +
       '</div>' +
-      (has('glance') || t.glanceUrl ? '<div class="sec">' + lbl('Project glance') +
+      (!has('glance') ? '<div class="sec">' + lbl('Glance') + '<div style="font-size:13px;color:#9a6234">No "Project Guide Type" field found in the Tasks table. Set its exact name in the Netlify variable AIRTABLE_TASK_GLANCE_FIELD.</div></div>' : '') +
+      (has('glance') || t.glanceUrl ? '<div class="sec">' + lbl('Glance') +
         '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
-          (has('glance') ? '<div style="flex:1;min-width:200px">' + select('d-glance', 'glance', m.glance, 'Not set') + '</div>' : '') +
-          (t.glanceUrl ? '<a class="btn-ghost" href="' + esc(t.glanceUrl) + '" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;height:38px;box-sizing:border-box">Open guide ↗</a>' : '<span style="font-size:12px;color:#64748B">The guide link shows after saving a glance.</span>') +
+          (has('glance') ? '<div style="flex:1;min-width:200px">' + select('d-glance', 'glance', m.glance, 'Choose a glance…') + '</div>' : '') +
+          (t.glanceUrl ? '<a class="btn-ghost" href="' + esc(t.glanceUrl) + '" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;height:38px;box-sizing:border-box">Open guide ↗</a>' : '<span style="font-size:12px;color:#64748B">The guide link shows here after you save a glance.</span>') +
         '</div></div>' : '') +
       '<div style="font-size:12px;color:#64748B">Days are chosen with “' + (activeDays(t).length ? 'Edit days' : 'Choose days') + '”. The description is used as the event brief there.</div>' +
       '<div style="font-size:13px;color:#a05252' + (m.err ? '' : ';display:none') + '">' + esc(m.err) + '</div>' +
@@ -376,6 +418,7 @@ function renderDetails() {
   const $ = q => mount.querySelector(q);
   if ($('#d-notes')) $('#d-notes').oninput = e => { m.notes = e.target.value; syncSave(); };
   if ($('#d-desc')) $('#d-desc').oninput = e => { m.desc = e.target.value; syncSave(); };
+  mount.querySelectorAll('[data-desc-mode]').forEach(b => b.onclick = () => { m.descEdit = b.dataset.descMode === 'edit'; renderDetails(); });
   if ($('#d-prompt')) $('#d-prompt').onchange = e => { m.prompt = e.target.value; renderDetails(); };
   if ($('#d-glance')) $('#d-glance').onchange = e => { m.glance = e.target.value; renderDetails(); };
   if ($('#d-gen')) $('#d-gen').onclick = generateDesc;
@@ -413,7 +456,7 @@ async function saveDetails() {
   } catch (err) { m.busy = false; m.err = 'Could not save: ' + err.message; renderDetails(); }
 }
 // Saves notes and prompt type, ticks "Generate Description" so the Airtable automation runs,
-// then checks the task every 4 seconds (up to 90 s) until the description changes.
+// then checks the task every 4 seconds (up to 3 minutes) until the description changes.
 async function generateDesc() {
   const m = state.modal; if (!m || m.busy || m.gen) return;
   if (state.preview) { m.err = 'Generating is disabled in preview mode.'; renderDetails(); return; }
@@ -421,14 +464,17 @@ async function generateDesc() {
   m.gen = true; m.err = ''; renderDetails();
   const before = m.task.desc || '';
   try {
+    // If the box is still ticked from a past run, untick it first: the automation only fires when it turns on.
+    const cur = await getJSON(API + '?resource=task&id=' + encodeURIComponent(m.task.id));
+    if (cur.generate) await getJSON(API + '?resource=task', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId: m.task.id, generate: false }) });
     const body = detailsPayload(m); body.generate = true;
     const fresh = await getJSON(API + '?resource=task', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     applyTask(m, fresh); renderDetails();
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 45; i++) {
       await new Promise(r => setTimeout(r, 4000));
       if (state.modal !== m) return;
       const now = await getJSON(API + '?resource=task&id=' + encodeURIComponent(m.task.id));
-      if ((now.desc || '') !== before && now.desc) { applyTask(m, now); m.gen = false; renderDetails(); render(); toast('Description ready'); return; }
+      if ((now.desc || '') !== before && now.desc) { applyTask(m, now); m.gen = false; m.descEdit = false; renderDetails(); render(); toast('Description ready'); return; }
     }
     m.gen = false; m.err = 'No new description yet. Close and press Refresh in a minute, or check the automation in Airtable.'; renderDetails();
   } catch (err) { m.gen = false; m.err = 'Could not start: ' + err.message; renderDetails(); }
