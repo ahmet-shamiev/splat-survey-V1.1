@@ -898,6 +898,29 @@ async function writeEvents(method, records) {
   return ids;
 }
 
+// The Task's own link to the Date table ("Dates") gets the same Date records as its events,
+// in day order. Removed days drop out of it. Returns how many were linked, or a note if it couldn't.
+const TASK_DATES = process.env.AIRTABLE_TASK_DATES_FIELD || 'Dates';
+async function linkTaskDates(taskId, dateIds, dmap) {
+  let name = TASK_DATES;
+  try {
+    const meta = await baseMeta();
+    const t = findTable(meta, T_TASKS);
+    const dt = dmap && findTable(meta, dmap.table);
+    let fl = t && t.fields.find(x => x.name === TASK_DATES);
+    if (!fl && t && dt) fl = t.fields.find(x => x.type === 'multipleRecordLinks' && x.options && x.options.linkedTableId === dt.id);
+    if (t && !fl) return 'no Dates link field on Tasks';
+    if (fl) name = fl.name;
+  } catch (e) { /* no schema access: try the default name */ }
+  try {
+    await at(api(T_TASKS) + '/' + taskId, { method: 'PATCH', body: JSON.stringify({ fields: { [name]: dateIds }, typecast: true }) });
+    return dateIds.length;
+  } catch (e) {
+    console.error('[task dates]', e.message);
+    return 'could not update the Task "' + name + '" field: ' + e.message;
+  }
+}
+
 // Schedule a task: one Events record per chosen day, linked to the Task, its Booking and the Date record.
 // Days that already have an event for this task are updated; days removed are set to Inactive.
 // payload: { taskId, dates: ['2027-01-05', ...], start: '15:00', end: '17:00', limit, brief, calendarType }
@@ -935,15 +958,18 @@ async function scheduleTask(p) {
     [EVENT_END]: timeValue(shape.endType, iso, end) });
 
   const toUpdate = [], toCreate = [];
-  const newDays = dates.filter(d => !byDate.has(d));
-  let dmap = null;
-  if (newDays.length) dmap = await dateRecordMap();
+  // One Date record per chosen day: the first record in the Date table with that exact date
+  // (the table can hold the same date more than once). A missing day is added.
+  const dmap = dates.length ? await dateRecordMap() : null;
+  const dateIds = [];
   for (const iso of dates) {
-    const ev = byDate.get(iso);
-    if (ev) { toUpdate.push({ id: ev.id, fields: fieldsFor(iso) }); continue; }
     let dateId = dmap.map.get(iso);
     if (!dateId) { dateId = await addDateRecord(dmap.table, dmap.field, iso); dmap.map.set(iso, dateId); }
-    toCreate.push({ fields: { ...fieldsFor(iso), [EVENT_DATE_LINK]: [dateId] } });
+    dateIds.push(dateId);
+    const ev = byDate.get(iso);
+    // Existing events get the same Date link too, so every event points at the first record of its day.
+    if (ev) toUpdate.push({ id: ev.id, fields: { ...fieldsFor(iso), [EVENT_DATE_LINK]: [dateId] } });
+    else toCreate.push({ fields: { ...fieldsFor(iso), [EVENT_DATE_LINK]: [dateId] } });
   }
   const toDeactivate = existing.filter(e => !dates.includes(e.date) && !/^inactive$/i.test(e.status))
     .map(e => ({ id: e.id, fields: { 'Status': 'Inactive' } }));
@@ -952,7 +978,8 @@ async function scheduleTask(p) {
     const created = await writeEvents('POST', toCreate);
     const updated = await writeEvents('PATCH', toUpdate);
     const deactivated = await writeEvents('PATCH', toDeactivate);
-    return { ok: true, created: created.length, updated: updated.length, deactivated: deactivated.length };
+    const taskDates = await linkTaskDates(p.taskId, dateIds, dmap);
+    return { ok: true, created: created.length, updated: updated.length, deactivated: deactivated.length, taskDates };
   } catch (e) {
     if (e.status === 422)
       throw Object.assign(new Error('Airtable refused the change: ' + e.message + '. Check that "' + EVENT_START + '", "' + EVENT_END + '", "Category", "Event Users Limit" and "' + BRIEF_FIELD + '" are editable fields, not formulas.'), { status: 422 });
