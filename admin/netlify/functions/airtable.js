@@ -671,8 +671,8 @@ const TASK_F = {
   prompt:   process.env.AIRTABLE_TASK_PROMPT_FIELD   || 'Promt Type',
   generate: process.env.AIRTABLE_TASK_GENERATE_FIELD || 'Generate Description',
   desc:     process.env.AIRTABLE_TASK_DESC_FIELD     || 'Task Description',
-  glance:   process.env.AIRTABLE_TASK_GLANCE_FIELD   || 'Project Glance',
-  glanceLink: process.env.AIRTABLE_TASK_GLANCE_LINK_FIELD || 'Glance Link'
+  glance:   process.env.AIRTABLE_TASK_GLANCE_FIELD   || 'Project Guide Type',
+  glanceLink: process.env.AIRTABLE_TASK_GLANCE_LINK_FIELD || 'Project Guide Link'
 };
 // Category written on every event made from a Task (Task => Events flow only).
 const TASK_EVENT_CATEGORY = process.env.AIRTABLE_TASK_EVENT_CATEGORY || 'Pop-Up';
@@ -753,6 +753,7 @@ async function eventsByIds(ids) {
 const unquote = v => { const t = String(v || '').trim(); return /^".*"$/s.test(t) ? t.slice(1, -1).replace(/""/g, '"') : t; };
 async function getTasks() {
   const shape = await taskShape();
+  const info = await taskFieldInfo();
   const [raw, str] = await Promise.all([listAll(T_TASKS, 'pageSize=100'), listAll(T_TASKS, 'pageSize=100' + STR)]);
   const disp = new Map(str.map(r => [r.id, r.fields]));
   const eventIds = [...new Set(raw.flatMap(r => [].concat(r.fields[TASK_EVENTS_LINK] || [])))];
@@ -766,27 +767,29 @@ async function getTasks() {
       // Raw value first: the text format wraps any value with a comma in "quotes" (CSV style).
       name: unquote(typeof r.fields[shape.primary] === 'string' ? r.fields[shape.primary]
         : String((shape.primary && d[shape.primary]) || d['Name'] || d[TASK_DETAILS] || 'Task')),
-      details: String(d[TASK_DETAILS] || ''),
+      details: String(d[TASK_DETAILS] || d['Booking Details'] || ''),
       booking: unquote(d[shape.booking]),
       created: r.createdTime,
-      ...taskExtras(r, d),
+      ...taskExtras(r, d, info),
       events: [].concat(r.fields[TASK_EVENTS_LINK] || []).map(id => evMap.get(id)).filter(Boolean)
         .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))
     };
   }).sort((a, b) => b.created.localeCompare(a.created));
-  return { tasks, taskFields: await taskFieldInfo() };
+  return { tasks, taskFields: info };
 }
 
 // The extra fields of one task. r = raw record (ids, objects), d = the same record as text.
-function taskExtras(r, d) {
-  const raw = r.fields, link = raw[TASK_F.glanceLink];
-  const glanceRaw = raw[TASK_F.glance];
+// info = taskFieldInfo(): each key's real field name in .name (found by name, or by a fallback).
+function taskExtras(r, d, info) {
+  const N = k => (info && info[k] && info[k].name) || TASK_F[k];
+  const raw = r.fields, link = raw[N('glanceLink')];
+  const glanceRaw = raw[N('glance')];
   return {
-    notes: String(raw[TASK_F.notes] || ''),
-    prompt: String(d[TASK_F.prompt] || ''),
-    generate: raw[TASK_F.generate] === true,
-    desc: String(d[TASK_F.desc] || ''),
-    glance: String(d[TASK_F.glance] || ''),
+    notes: String(raw[N('notes')] || ''),
+    prompt: unquote(d[N('prompt')]),
+    generate: raw[N('generate')] === true,
+    desc: String(d[N('desc')] || ''),
+    glance: unquote(d[N('glance')]),
     glanceIds: Array.isArray(glanceRaw) && typeof glanceRaw[0] === 'string' && /^rec/.test(glanceRaw[0]) ? glanceRaw : [],
     // A button field comes as { label, url }; a URL or formula field as text.
     glanceUrl: (link && typeof link === 'object' && link.url) || (typeof link === 'string' && /^https?:\/\//.test(link) ? link : '')
@@ -801,9 +804,12 @@ async function taskFieldInfo() {
     const t = findTable(meta, T_TASKS);
     if (!t) return info;
     for (const [key, name] of Object.entries(TASK_F)) {
-      const fl = t.fields.find(x => x.name === name);
-      if (!fl) { info[key] = { missing: true }; continue; }
-      const out = { type: fl.type };
+      let fl = t.fields.find(x => x.name === name);
+      // Guide type: if the named field isn't there, use a select whose name has "Guide" or "Glance".
+      if (!fl && key === 'glance') fl = t.fields.find(x => /guide|glance/i.test(x.name) && ['singleSelect', 'multipleSelects', 'multipleRecordLinks'].includes(x.type));
+      if (!fl && key === 'glanceLink') fl = t.fields.find(x => /guide|glance/i.test(x.name) && /link|url/i.test(x.name) && ['button', 'url', 'formula', 'singleLineText'].includes(x.type));
+      if (!fl) { info[key] = { missing: true, name }; continue; }
+      const out = { type: fl.type, name: fl.name };
       if (['singleSelect', 'multipleSelects'].includes(fl.type)) out.options = (fl.options.choices || []).map(c => ({ value: c.name, label: c.name }));
       if (fl.type === 'multipleRecordLinks' && fl.options) {
         const lt = findTable(meta, fl.options.linkedTableId);
@@ -822,7 +828,7 @@ async function taskFieldInfo() {
 async function getTask(id) {
   if (!/^rec[A-Za-z0-9]{14}$/.test(String(id || ''))) throw Object.assign(new Error('id is required'), { status: 400 });
   const [raw, str] = await Promise.all([at(api(T_TASKS) + '/' + id), at(api(T_TASKS) + '/' + id + '?' + STR.slice(1))]);
-  return { id, ...taskExtras(raw, str.fields || {}) };
+  return { id, ...taskExtras(raw, str.fields || {}, await taskFieldInfo()) };
 }
 
 // Save the editable task fields. payload: { taskId, notes?, prompt?, desc?, glance?, generate? }
@@ -831,7 +837,10 @@ async function updateTask(p) {
   if (!/^rec[A-Za-z0-9]{14}$/.test(String(p.taskId || ''))) throw Object.assign(new Error('taskId is required'), { status: 400 });
   const info = await taskFieldInfo();
   const fields = {};
-  const set = (key, value) => { if (info[key] && info[key].missing) throw Object.assign(new Error('The Tasks table has no field "' + TASK_F[key] + '"'), { status: 422 }); fields[TASK_F[key]] = value; };
+  const set = (key, value) => {
+    if (info[key] && info[key].missing) throw Object.assign(new Error('The Tasks table has no field "' + TASK_F[key] + '"'), { status: 422 });
+    fields[(info[key] && info[key].name) || TASK_F[key]] = value;
+  };
   if (p.notes !== undefined) set('notes', String(p.notes));
   if (p.desc !== undefined) set('desc', String(p.desc));
   if (p.prompt !== undefined) set('prompt', p.prompt ? (info.prompt && info.prompt.type === 'multipleSelects' ? [String(p.prompt)] : String(p.prompt)) : null);
