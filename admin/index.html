@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Splat Lab Admin — Calendars</title>
+<title>Splat Lab Admin — Events Calendar</title>
 <script src="auth-guard.js"></script>
 <script src="calendars.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -89,7 +89,7 @@
   <nav>
     <div class="side-lbl">Workspace</div>
     <a href="tasks.html" data-nav="tasks.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>Tasks</a>
-    <a href="index.html" data-nav="index.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Calendars</a>
+    <a href="index.html" data-nav="index.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Events Calendar</a>
     <a class="sub" href="index.html?cal=special-events" data-nav="cal-special-events"><span class="sw" style="background:#2563EB"></span>Special Events</a>
     <a class="sub" href="index.html?cal=after-school" data-nav="cal-after-school"><span class="sw" style="background:#C2410C"></span>After School</a>
     <a class="sub" href="index.html?cal=sdw" data-nav="cal-sdw"><span class="sw" style="background:#15803D"></span>SDW</a>
@@ -107,6 +107,7 @@
     var on = a.getAttribute('data-nav') === key;
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page');
+    a.classList.toggle('parent', !!q && a.getAttribute('data-nav') === 'index.html');
   });
   document.body.classList.add('has-side');
 })();</script>
@@ -114,7 +115,7 @@
 <div class="wrap">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px">
     <div>
-      <a class="crumb" id="crumb" href="index.html">← All calendars</a>
+      <a class="crumb" id="crumb" href="index.html">← Events Calendar</a>
       <div style="display:flex;align-items:center;gap:10px">
         <span id="page-dot" class="cal-dot" style="background:#0B7A75" aria-hidden="true"></span>
         <div id="page-title" style="font-family:'Fredoka',sans-serif;font-size:24px;font-weight:600">Events &amp; staffing</div>
@@ -153,7 +154,7 @@ const OFFICE_CAL = 'OPS Calendar';
 const PAGE_KEY = new URLSearchParams(location.search).get('cal') || '';
 const IS_DASH = !PAGE_KEY;
 const PAGE = (IS_DASH || PAGE_KEY === 'none')
-  ? { key: 'none', name: IS_DASH ? 'Calendars' : 'No calendar type', calendar: '', color: '#64748B' }
+  ? { key: 'none', name: IS_DASH ? 'Events Calendar' : 'No calendar type', calendar: '', color: '#64748B' }
   : SPLAT_CALENDARS.find(c => c.key === PAGE_KEY);
 if (!PAGE) location.replace('index.html');
 const IS_OPS = !!PAGE && PAGE.key === 'ops';
@@ -162,7 +163,7 @@ const inPage = e => UNTYPED ? !calendarOf(e.calendarType) : calendarOf(e.calenda
 let ALL_EVENTS = [];                             // every active event, for the dashboard counts
 if (PAGE) {
   document.title = 'SplatLab Admin — ' + PAGE.name;
-  document.getElementById('page-title').textContent = IS_DASH ? 'Calendars' : UNTYPED ? 'Events without a calendar type' : PAGE.name + ' events';
+  document.getElementById('page-title').textContent = IS_DASH ? 'Events Calendar' : UNTYPED ? 'Events without a calendar type' : PAGE.name + ' events';
   document.getElementById('page-dot').style.background = PAGE.color;
   document.getElementById('page-dot').hidden = IS_DASH;
   document.getElementById('crumb').hidden = IS_DASH;
@@ -196,7 +197,7 @@ function renderDash() {
   const n = v => loading ? '–' : v;
   const cards = SPLAT_CALENDARS.map(c => {
     const s = st[c.key];
-    const a = c.key === 'ops' ? ['Office blocks', state.office.length, false] : ['Upcoming events', s.events, false];
+    const a = c.key === 'ops' ? ['Office blocks', state.office.length, false] : ['Upcoming', s.events, false];
     const b = c.key === 'ops' ? ['OPS events', s.events, false] : ['Need staff', s.unstaffed, s.unstaffed > 0];
     return `<a class="cal" href="index.html?cal=${c.key}" style="--c:${c.color};--t:${c.tint}">
       <div class="cal-head">

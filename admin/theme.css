@@ -34,8 +34,13 @@ body.has-side { padding-left:var(--side); }
 .side nav a { position:relative; display:flex; align-items:center; gap:10px; height:32px; padding:0 10px; border-radius:var(--r-md);
   font-size:13px; font-weight:600; color:var(--body); text-decoration:none; }
 .side nav a:hover { background:var(--hover); color:var(--ink); }
-.side nav a.on { background:var(--brand-soft); color:var(--ink); font-weight:700; }
-.side nav a.on::before { content:''; position:absolute; left:-12px; top:6px; bottom:6px; width:3px; border-radius:2px; background:var(--brand); }
+/* The page you're on: aqua fill, dark-teal bar on the left, bold text, teal icon */
+.side nav a.on { background:#C9F7F3; color:var(--ink); font-weight:800; box-shadow:inset 3px 0 0 var(--brand-deep); }
+.side nav a.on svg { color:var(--brand-deep); }
+.side nav a.on .sw { outline:2px solid #fff; box-shadow:0 0 0 3px var(--brand-deep); }
+/* "Events Calendar" while one of its calendars is open */
+.side nav a.parent { color:var(--ink); font-weight:700; }
+.side nav a.parent svg { color:var(--brand-deep); }
 .side nav a.sub { padding-left:30px; height:30px; font-weight:500; }
 .side nav a .sw { width:8px; height:8px; border-radius:2px; flex:none; }
 .side svg { flex:none; }
@@ -50,7 +55,7 @@ body.has-side { padding-left:var(--side); }
   .side { position:static; width:auto; height:auto; border-right:none; border-bottom:1px solid var(--line); flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:10px 16px; }
   .side nav { flex-direction:row; flex-wrap:wrap; order:3; width:100%; }
   .side-lbl, .side nav a.sub { display:none; }
-  .side nav a.on::before { display:none; }
+  .side nav a.on { box-shadow:inset 0 -2px 0 var(--brand-deep); }
   .side-user { margin:0 0 0 auto; border:none; padding:0; }
   .side-user [data-user] { display:none; }
 }
@@ -84,6 +89,15 @@ body.has-side { padding-left:var(--side); }
 .cal-name { font-family:var(--display); font-weight:600 !important; letter-spacing:0 !important; }
 .cal-stat { border-radius:var(--r-md) !important; background:var(--bg) !important; border-color:var(--line) !important; }
 .cal-stat b { font-family:var(--mono); font-weight:500 !important; }
+/* Every calendar card the same shape, with or without events */
+.cal-grid { align-items:stretch !important; }
+.cal { display:flex !important; flex-direction:column !important; gap:16px !important; height:100%; box-sizing:border-box; }
+.cal-head { display:flex !important; align-items:flex-start !important; gap:12px !important; }
+.cal-desc { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:calc(2 * 1.4em); }
+.cal-stats { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; grid-auto-rows:1fr; gap:8px !important; }
+.cal-stat { display:flex; flex-direction:column; justify-content:center; gap:2px; min-height:68px; box-sizing:border-box; min-width:0; }
+.cal-stat span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+.cal-foot { margin-top:auto !important; }
 /* Tasks page */
 .tab { border-radius:var(--r-md) !important; border-width:1px !important; }
 .tab.on { border-color:var(--brand-deep) !important; background:var(--brand-soft) !important; color:var(--ink) !important; }
