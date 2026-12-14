@@ -594,7 +594,9 @@ async function save() {
     });
     closeModal();
     toast([r.created ? r.created + ' event' + (r.created === 1 ? '' : 's') + ' created' : '', r.updated ? r.updated + ' updated' : '',
-      r.deactivated ? r.deactivated + ' set to Inactive' : ''].filter(Boolean).join(', ') || 'Saved');
+      r.deactivated ? r.deactivated + ' set to Inactive' : ''].filter(Boolean).join(', ') || 'Saved' +
+      '') ;
+    if (typeof r.taskDates === 'string') setTimeout(() => toast('Events saved, but the Task\'s Dates were not linked: ' + r.taskDates), 3800);
     load();
   } catch (err) {
     m.busy = false; m.err = 'Could not save: ' + err.message; renderModal();
