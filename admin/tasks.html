@@ -93,13 +93,16 @@
 </aside>
 <script>(function () {
   var q = new URLSearchParams(location.search).get('cal');
-  var page = location.pathname.split('/').pop() || 'index.html';
+  // Netlify serves pages with or without ".html" (/tasks and /tasks.html), so compare names without it.
+  var bare = function (s) { return (s || '').replace(/\.html$/, '') || 'index'; };
+  var page = bare(location.pathname.split('/').filter(Boolean).pop());
   var key = q ? 'cal-' + q : page;
   document.querySelectorAll('.side [data-nav]').forEach(function (a) {
-    var on = a.getAttribute('data-nav') === key;
+    var nav = a.getAttribute('data-nav');
+    var on = (nav.indexOf('cal-') === 0 ? nav : bare(nav)) === key;
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page');
-    a.classList.toggle('parent', !!q && a.getAttribute('data-nav') === 'index.html');
+    a.classList.toggle('parent', !!q && bare(nav) === 'index');
   });
   document.body.classList.add('has-side');
 })();</script>
