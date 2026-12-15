@@ -672,7 +672,8 @@ const TASK_F = {
   generate: process.env.AIRTABLE_TASK_GENERATE_FIELD || 'Generate Description',
   desc:     process.env.AIRTABLE_TASK_DESC_FIELD     || 'Task Description',
   glance:   process.env.AIRTABLE_TASK_GLANCE_FIELD   || 'Project Guide Type',
-  glanceLink: process.env.AIRTABLE_TASK_GLANCE_LINK_FIELD || 'Project Guide Link'
+  glanceLink: process.env.AIRTABLE_TASK_GLANCE_LINK_FIELD || 'Project Guide Link',
+  dates:    process.env.AIRTABLE_TASK_DATES_FIELD    || 'Dates'
 };
 // Category written on every event made from a Task (Task => Events flow only).
 const TASK_EVENT_CATEGORY = process.env.AIRTABLE_TASK_EVENT_CATEGORY || 'Pop-Up';
@@ -792,6 +793,8 @@ function taskExtras(r, d, info) {
     glance: unquote(d[N('glance')]),
     // Airtable's own "Created Date" field, if the table has one (else the page uses the record's created time).
     createdDate: typeof raw['Created Date'] === 'string' ? raw['Created Date'] : '',
+    // The days in the Task's own "Dates" link (as text: "12/27/2026, 12/15/2026"), sorted, one per day.
+    taskDates: [...new Set(String(d[N('dates')] || '').split(',').map(x => toISO(unquote(x))).filter(Boolean))].sort(),
     glanceIds: Array.isArray(glanceRaw) && typeof glanceRaw[0] === 'string' && /^rec/.test(glanceRaw[0]) ? glanceRaw : [],
     // A button field comes as { label, url }; a URL or formula field as text.
     glanceUrl: (link && typeof link === 'object' && link.url) || (typeof link === 'string' && /^https?:\/\//.test(link) ? link : '')
@@ -971,15 +974,23 @@ async function scheduleTask(p) {
     if (ev) toUpdate.push({ id: ev.id, fields: { ...fieldsFor(iso), [EVENT_DATE_LINK]: [dateId] } });
     else toCreate.push({ fields: { ...fieldsFor(iso), [EVENT_DATE_LINK]: [dateId] } });
   }
-  const toDeactivate = existing.filter(e => !dates.includes(e.date) && !/^inactive$/i.test(e.status))
-    .map(e => ({ id: e.id, fields: { 'Status': 'Inactive' } }));
+  // Days taken out: the event leaves the task. With no sign-ups and no staff it is deleted.
+  // Otherwise it is kept (people signed up or staff have an invite), set to Inactive and unlinked
+  // from the task, so the Task's events and its Dates stay the same list.
+  const removed = existing.filter(e => !dates.includes(e.date));
+  const staffOf = removed.length ? await getAssignments(removed.map(e => e.id)).catch(() => ({})) : {};
+  const toDelete = removed.filter(e => !e.users && !(staffOf[e.id] || []).length).map(e => e.id);
+  const toDeactivate = removed.filter(e => !toDelete.includes(e.id))
+    .map(e => ({ id: e.id, fields: { 'Status': 'Inactive', [EVENT_TASK_LINK]: [] } }));
 
   try {
     const created = await writeEvents('POST', toCreate);
     const updated = await writeEvents('PATCH', toUpdate);
     const deactivated = await writeEvents('PATCH', toDeactivate);
+    for (let i = 0; i < toDelete.length; i += 10)
+      await at(api(T_EVENTS) + '?' + toDelete.slice(i, i + 10).map(id => 'records%5B%5D=' + id).join('&'), { method: 'DELETE' });
     const taskDates = await linkTaskDates(p.taskId, dateIds, dmap);
-    return { ok: true, created: created.length, updated: updated.length, deactivated: deactivated.length, taskDates };
+    return { ok: true, created: created.length, updated: updated.length, deactivated: deactivated.length, deleted: toDelete.length, taskDates };
   } catch (e) {
     if (e.status === 422)
       throw Object.assign(new Error('Airtable refused the change: ' + e.message + '. Check that "' + EVENT_START + '", "' + EVENT_END + '", "Category", "Event Users Limit" and "' + BRIEF_FIELD + '" are editable fields, not formulas.'), { status: 422 });
