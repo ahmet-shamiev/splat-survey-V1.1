@@ -105,6 +105,114 @@
     .backdrop { padding:0; align-items:flex-end; }
     .modal { max-height:96vh; border-radius:8px 14px 0 0; }
   }
+
+  /* ---- Booking blocks (summary, Generated Docs, School Details, Non-General, General) ---- */
+  .cap { font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#64748B; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .sum { background:#fff; border:1px solid #E2E8F0; border-radius:8px; padding:14px 20px; display:flex; align-items:center; gap:12px 20px; flex-wrap:wrap; margin-bottom:14px; }
+  .svc-chip { font-size:13px; font-weight:700; background:#E9FDFC; color:#08605C; border-radius:4px; padding:4px 10px; }
+  .sum-total { display:flex; flex-direction:column; align-items:flex-end; gap:2px; padding-left:20px; border-left:1px solid #F1F5F9; }
+  .sum-total .big { font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:600; letter-spacing:-0.02em; }
+  .sum-total.stale .big { color:#94A3B8; text-decoration:line-through; text-decoration-thickness:1px; }
+  .sum-note { width:100%; font-size:11.5px; color:#94A3B8; }
+  .blk { background:#fff; border:1px solid #E2E8F0; border-radius:8px; margin-bottom:14px; }
+  .blk-h { display:flex; align-items:center; gap:12px; padding:12px 16px 12px 20px; flex-wrap:wrap; }
+  .blk.open > .blk-h { border-bottom:1px solid #F1F5F9; }
+  .blk-tg { cursor:pointer; flex:1; min-width:220px; display:flex; align-items:center; gap:12px; border:none; background:transparent; text-align:left; padding:6px 8px; margin-left:-8px; border-radius:6px; color:#0F172A; }
+  .blk-tg:hover { background:#F8FAFC; }
+  .chev { width:28px; height:28px; border-radius:6px; border:1px solid #E2E8F0; display:flex; align-items:center; justify-content:center; flex:none; color:#475569; transition:transform 0.15s; }
+  .blk.open .chev { transform:rotate(90deg); }
+  .blk-t { display:block; font-family:'Fredoka',sans-serif; font-size:18px; font-weight:600; }
+  .blk-s { display:block; font-size:12.5px; color:#64748B; margin-top:1px; }
+  .blk-r { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .blk-b { padding:18px 20px; animation:blkslide 0.18s ease-out; }
+  @keyframes blkslide { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .blk-b, .doc-run .bar div { animation:none !important; } .chev { transition:none; } }
+  .hchip { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:#0F172A; border:1px solid #E2E8F0; border-radius:6px; padding:5px 10px; }
+  .ver { font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:600; color:#08605C; background:#C9F7F3; border-radius:4px; padding:1px 6px; }
+  .ver.none { color:#64748B; background:#F1F5F9; }
+  .money-chip { font-family:'JetBrains Mono',monospace; font-size:14px; font-weight:600; background:#E9FDFC; color:#08605C; border-radius:6px; padding:5px 10px; }
+  .btn-aqua { cursor:pointer; height:38px; padding:0 16px; border:1px solid #21EDE3; background:#21EDE3; border-radius:6px; font-size:13.5px; font-weight:800; color:#0F172A !important; text-decoration:none; display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+  .btn-aqua:hover { background:#1AD3CA; border-color:#1AD3CA; }
+  .btn-aqua[disabled] { opacity:0.5; cursor:default; }
+  .btn-line { cursor:pointer; height:38px; padding:0 14px; border:1px solid #E2E8F0; background:#fff; border-radius:6px; font-size:13.5px; font-weight:700; color:#0F172A; display:inline-flex; align-items:center; gap:8px; text-decoration:none; white-space:nowrap; }
+  .btn-line:hover { background:#F1F5F9; }
+  .btn-aqua.sm, .btn-line.sm { height:34px; font-size:13px; }
+  .doc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  .doc-card { border:1px solid #E2E8F0; border-radius:8px; padding:18px; display:flex; flex-direction:column; gap:14px; min-height:240px; }
+  .doc-ic { width:40px; height:40px; border-radius:6px; display:flex; align-items:center; justify-content:center; flex:none; background:#E9FDFC; color:#0B7A75; }
+  .doc-ic.sow { background:#EFF6FF; color:#2563EB; }
+  .doc-file { display:flex; align-items:center; gap:12px; border:1px solid #E2E8F0; border-radius:6px; padding:12px; text-decoration:none; color:#0F172A !important; }
+  .doc-file:hover { background:#F8FAFC; }
+  .doc-file .pdf { width:34px; height:40px; border-radius:4px; background:#FEF2F2; color:#B91C1C; font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px; flex:none; }
+  .doc-file .fn { display:block; font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .doc-file .fm { display:block; font-size:12px; color:#64748B; font-family:'JetBrains Mono',monospace; margin-top:2px; }
+  .doc-empty { border:1.5px dashed #CBD5E1; border-radius:6px; padding:20px 16px; text-align:center; display:flex; flex-direction:column; gap:6px; align-items:center; font-size:12.5px; color:#64748B; }
+  .doc-empty b { font-size:14px; color:#334155; }
+  .doc-run { border:1px solid #C9F7F3; background:#F0FDFC; border-radius:6px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .doc-run .bar { height:4px; background:#D5F5F2; border-radius:2px; overflow:hidden; }
+  .doc-run .bar div { width:40%; height:100%; background:#0B7A75; border-radius:2px; animation:docbar 1.2s linear infinite; }
+  @keyframes docbar { 0% { transform:translateX(-100%); } 100% { transform:translateX(250%); } }
+  .doc-ask { border:1px solid #FDE68A; background:#FFFBEB; border-radius:6px; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .fld { display:flex; flex-direction:column; gap:6px; }
+  .fld-h { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:13px; font-weight:800; }
+  .fld-h a { font-size:12px; font-weight:700; text-decoration:none; }
+  .lock-note { font-size:12px; font-weight:600; color:#64748B; display:inline-flex; align-items:center; gap:5px; }
+  .school-card { display:flex; align-items:center; gap:12px; border:1px solid #E2E8F0; background:#F8FAFC; border-radius:8px; padding:12px 14px; }
+  .school-ic { width:36px; height:36px; border-radius:6px; background:#E9FDFC; color:#0B7A75; display:flex; align-items:center; justify-content:center; flex:none; }
+  .sd-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; margin-top:18px; }
+  .sd-grid .wide { grid-column:1 / -1; }
+  .inc-row { display:flex; flex-wrap:wrap; gap:6px; }
+  .inc { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; border-radius:6px; padding:7px 12px; font-size:13px; font-weight:700; }
+  .inc:hover { background:#F8FAFC; }
+  .inc.on { border-color:#0B7A75; background:#E9FDFC; color:#08605C; }
+  .inc-row.chg .inc.on { box-shadow:0 0 0 2px #C9F7F3; }
+  .inc-chip { font-size:12px; font-weight:700; color:#08605C; background:#E9FDFC; border-radius:4px; padding:4px 8px; }
+  .inc-chip.none { color:#64748B; background:#F1F5F9; }
+  .inp.chg { border-color:#0B7A75 !important; background:#F0FDFC; }
+  .inp.num { font-family:'JetBrains Mono',monospace; font-size:13.5px; }
+  .inp.r { text-align:right; }
+  .ng-row { display:grid; grid-template-columns:28px minmax(0,1.4fr) minmax(0,1.6fr) 96px 120px 120px 36px; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid #F8FAFC; }
+  .ng-head { font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#64748B; padding:0 0 6px; }
+  .mono-n { font-family:'JetBrains Mono',monospace; font-size:12px; color:#64748B; font-weight:600; }
+  .money-in { position:relative; display:block; }
+  .money-in i { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-style:normal; font-family:'JetBrains Mono',monospace; font-size:13.5px; color:#94A3B8; pointer-events:none; }
+  .money-in .inp { padding-left:22px; }
+  .tot { font-family:'JetBrains Mono',monospace; font-size:14px; font-weight:600; text-align:right; color:#0F172A; }
+  .tot .cap { display:block; font-family:'Nunito',sans-serif; font-size:10.5px; }
+  .tot small { display:block; font-family:'Nunito',sans-serif; font-size:10.5px; font-weight:700; color:#0B7A75; }
+  .xbtn { cursor:pointer; width:32px; height:32px; border:1px solid #E2E8F0; background:#fff; border-radius:6px; color:#64748B; display:flex; align-items:center; justify-content:center; }
+  .xbtn:hover { background:#FEF2F2; color:#B91C1C; border-color:#FECACA; }
+  .svc-row { border:1px solid #E2E8F0; border-radius:8px; padding:12px 14px; display:grid; grid-template-columns:84px 230px minmax(0,1fr) 110px 32px; gap:14px; align-items:center; margin-bottom:10px; }
+  .slot-n { font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#64748B; }
+  .type-sel { font-weight:700; }
+  .svc-fields { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; min-width:0; }
+  .mini { display:flex; flex-direction:column; gap:4px; }
+  .mini > label { font-size:12px; font-weight:700; color:#475569; }
+  .mini .inp { padding:8px 10px; }
+  .sup { display:inline-flex; align-items:center; gap:8px; height:38px; padding:0 12px; border:1px solid #E2E8F0; border-radius:6px; font-size:13px; font-weight:700; cursor:pointer; }
+  .sup input { width:16px; height:16px; accent-color:#0B7A75; margin:0; }
+  .sup.on { border-color:#0B7A75; background:#E9FDFC; color:#08605C; }
+  .sup.chg { box-shadow:0 0 0 2px #C9F7F3; }
+  .hint { font-size:12.5px; color:#94A3B8; }
+  .empty-note { font-size:13px; color:#64748B; padding:4px 0 8px; }
+  .blk-foot { display:flex; align-items:center; gap:12px; padding-top:8px; flex-wrap:wrap; }
+  .grand { margin-left:auto; display:flex; align-items:baseline; gap:10px; }
+  .grand > span:last-child { font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:600; }
+  .savebar-mount { position:sticky; bottom:12px; z-index:30; }
+  .savebar-mount:empty { display:none; }
+  .savebar { flex-wrap:wrap; }
+  .sb-confirm { display:inline-flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; background:rgba(255,255,255,0.08); border-radius:6px; padding:6px 10px; }
+  .sb-confirm input { width:16px; height:16px; accent-color:#21EDE3; margin:0; }
+  @media (max-width: 1100px) {
+    .svc-row { grid-template-columns:minmax(0,1fr) 110px 32px; }
+    .svc-row .slot-n { grid-column:1 / -1; }
+    .svc-row .svc-fields { grid-column:1 / 2; }
+    .ng-row { grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 32px; }
+    .ng-row > :nth-child(4), .ng-row > :nth-child(5) { grid-column:span 1; }
+    .ng-head { display:none; }
+  }
+  @media (max-width: 720px) { .sd-grid { grid-template-columns:minmax(0,1fr); } .sum-total { padding-left:0; border-left:none; align-items:flex-start; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -158,7 +266,9 @@
       <div class="bk-search"><input id="search" class="inp" type="search" placeholder="Search bookings…" aria-label="Search bookings"></div>
       <div class="bk-items" id="items"><div style="padding:20px;color:#64748B;font-size:13px">Loading…</div></div>
     </div>
+<div style="min-width:0">
     <div id="detail"><div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:#64748B;font-size:14px">Choose a booking on the left.</div></div></div>
+    <div id="savebar-mount" class="savebar-mount"></div></div>
   </div>
 </div>
 <div id="toast-mount"></div>
@@ -257,7 +367,7 @@ function renderFilter() {
 }
 
 
-const state = { filter: loadFilter(), schema: null, list: [], query: '', id: new URLSearchParams(location.search).get('id') || '', rec: null, vals: {}, busy: false, loading: false, error: '', preview: false, linkOpts: {}, picking: '', showOther: false };
+const state = { filter: loadFilter(), schema: null, roles: null, list: [], query: '', id: new URLSearchParams(location.search).get('id') || '', rec: null, vals: {}, busy: false, loading: false, error: '', preview: false, linkOpts: {}, loadingOpts: {}, picking: '', open: {}, added: {}, ask: '', job: null, confirm: true };
 function toast(msg) { const m = document.getElementById('toast-mount'); m.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(toast.t); toast.t = setTimeout(() => { m.innerHTML = ''; }, 3600); }
 async function getJSON(url, init) {
   const res = await fetch(url, init); const raw = await res.text(); let data = {};
@@ -302,11 +412,12 @@ async function boot() {
     if (err.notDeployed) { state.preview = true; state.schema = PREVIEW.schema; state.list = PREVIEW.list; }
     else { state.error = err.message; }
   }
+  if (state.schema) buildRoles();
   if (!state.id && state.list[0]) state.id = state.list[0].id;
   renderList(); if (state.id) openBooking(state.id); else renderDetail();
 }
 async function openBooking(id) {
-  state.id = id; state.loading = true; state.picking = '';
+  state.id = id; state.loading = true; state.picking = ''; state.open = {}; state.added = {}; state.ask = ''; state.job = null; state.confirm = true; clearTimeout(state.jobTimer);
   history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(id));
   renderList(); renderDetail();
   try {
@@ -337,153 +448,587 @@ function confirmLeave() {
   toast('Save or discard your changes first.'); return false;
 }
 
-// ---------- One field ----------
-function fieldHTML(fl) {
-  const v = state.vals[fl.name], orig = state.rec.values[fl.name];
-  const changed = JSON.stringify(v ?? null) !== JSON.stringify(orig ?? null);
-  const id = 'f-' + btoa(unescape(encodeURIComponent(fl.name))).replace(/[^A-Za-z0-9]/g, '');
-  const name = esc(fl.name), dn = 'data-f="' + esc(fl.name) + '"';
-  let control = '';
-  if (fl.type === 'multipleAttachments') {
-    control = (v || []).length ? '<div class="lchips">' + v.map(a => '<a class="lchip" style="padding-right:10px;text-decoration:none" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.name) + ' ↗</a>').join('') + '</div>' : '<div class="ro empty">No attachments</div>';
-  } else if (fl.type === 'button') {
-    control = v && v.url ? '<div style="padding:4px 0"><a class="btn-ghost" style="text-decoration:none;display:inline-block" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.label || 'Open') + ' ↗</a></div>' : '<div class="ro empty">No link yet</div>';
-  } else if (fl.readOnly) {
+// ---------- Field controls ----------
+const ICON = {
+  chev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>',
+  ext: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+  regen: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg>',
+  spark: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>',
+  dl: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+  trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+  lock: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  school: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 8-4 8 4M18 10v11M6 10v11M2 21h20M10 21v-5h4v5"/></svg>',
+  wo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M9 13h6M9 17h6M9 9h1"/></svg>',
+  sow: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M9 15l2 2 4-4"/></svg>'
+};
+const fid = name => 'f-' + btoa(unescape(encodeURIComponent(name))).replace(/[^A-Za-z0-9]/g, '');
+const isChanged = name => JSON.stringify(state.vals[name] ?? null) !== JSON.stringify(state.rec.values[name] ?? null);
+const isNum = fl => ['number', 'currency', 'percent'].includes(fl.type);
+// Just the input for one field (any type). opts: { cls, style, placeholder }
+function controlHTML(fl, opts = {}) {
+  const v = state.vals[fl.name];
+  const id = fid(fl.name), dn = 'data-f="' + esc(fl.name) + '"', chg = isChanged(fl.name) ? ' chg' : '';
+  const cls = 'inp' + (opts.cls ? ' ' + opts.cls : '') + chg, st = opts.style ? ' style="' + opts.style + '"' : '', ph = opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '';
+  if (fl.type === 'multipleAttachments')
+    return (v || []).length ? '<div class="lchips">' + v.map(a => '<a class="lchip" style="padding-right:10px;text-decoration:none" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.name) + ' ↗</a>').join('') + '</div>' : '<div class="ro empty">No attachments</div>';
+  if (fl.type === 'button')
+    return v && v.url ? '<div style="padding:4px 0"><a class="btn-ghost" style="text-decoration:none;display:inline-block" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.label || 'Open') + ' ↗</a></div>' : '<div class="ro empty">No link yet</div>';
+  if (fl.readOnly) {
     const txt = String(v ?? '');
-    control = /^https?:\/\/\S+$/.test(txt) ? '<div class="ro"><a href="' + esc(txt) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '<div class="ro' + (txt ? '' : ' empty') + '">' + esc(txt || '—') + '</div>';
-  } else if (fl.type === 'checkbox') {
-    control = '<div style="padding:8px 0"><input type="checkbox" id="' + id + '" ' + dn + (v ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:#0B7A75"></div>';
-  } else if (fl.type === 'singleSelect') {
-    const ch = (fl.choices || []).slice(); if (v && !ch.includes(v)) ch.unshift(v);
-    control = '<select class="inp" id="' + id + '" ' + dn + '><option value="">—</option>' + ch.map(c => '<option' + (c === v ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>';
-  } else if (fl.type === 'multipleSelects') {
-    const cur = v || [];
-    control = '<div class="mchips" role="group" aria-label="' + name + '">' + (fl.choices || []).map(c => '<button type="button" class="mchip' + (cur.includes(c) ? ' on' : '') + '" aria-pressed="' + cur.includes(c) + '" data-ms="' + esc(fl.name) + '" data-v="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>';
-  } else if (fl.type === 'multipleRecordLinks') {
-    const ids = v || [], open = state.picking === fl.name, opts = state.linkOpts[fl.name];
-    control = '<div class="lchips">' + ids.map(x => '<span class="lchip">' + esc(state.rec.names[x] || (opts || []).find(o => o.id === x)?.name || x) + '<button type="button" aria-label="Remove" data-unlink="' + esc(fl.name) + '|' + x + '">×</button></span>').join('') +
-      (open ? (opts ? '<select class="inp" style="width:auto;min-width:220px" data-link="' + esc(fl.name) + '"><option value="">Choose ' + esc(fl.linkedTable || '') + '…</option>' + opts.filter(o => !ids.includes(o.id)).map(o => '<option value="' + o.id + '">' + esc(o.name) + '</option>').join('') + '</select>' : '<span style="font-size:12px;color:#64748B">Loading…</span>')
-        : '<button type="button" class="f-clear" data-pick="' + esc(fl.name) + '">+ Add</button>') + '</div>';
-  } else if (fl.type === 'multilineText' || fl.type === 'richText') {
-    control = '<textarea class="inp" id="' + id + '" ' + dn + ' rows="3" style="resize:vertical">' + esc(v ?? '') + '</textarea>';
-  } else if (['number', 'currency', 'percent'].includes(fl.type)) {
-    control = '<input class="inp" type="number" step="any" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '" style="max-width:220px">';
-  } else if (fl.type === 'date') {
-    control = '<input class="inp" type="date" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '" style="max-width:220px">';
-  } else {
-    const t = fl.type === 'email' ? 'email' : fl.type === 'url' ? 'url' : fl.type === 'phoneNumber' ? 'tel' : 'text';
-    control = '<input class="inp" type="' + t + '" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '">';
+    return /^https?:\/\/\S+$/.test(txt) ? '<div class="ro"><a href="' + esc(txt) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '<div class="ro' + (txt ? '' : ' empty') + '">' + esc(txt || '—') + '</div>';
   }
-  const labelFor = ['checkbox', 'singleSelect', 'multilineText', 'richText', 'number', 'currency', 'percent', 'date', 'singleLineText', 'email', 'url', 'phoneNumber'].includes(fl.type) && !fl.readOnly;
-  return '<div class="bk-row' + (changed ? ' changed' : '') + '">' + (labelFor ? '<label for="' + id + '"' : '<div class="bk-name"') + ' title="' + esc(fl.description) + '">' + name +
-    (fl.readOnly && fl.type !== 'button' ? '<span class="lock" title="Calculated by Airtable">auto</span>' : '') + (labelFor ? '</label>' : '</div>') + '<div style="min-width:0">' + control + '</div></div>';
+  if (fl.type === 'checkbox')
+    return '<input type="checkbox" id="' + id + '" ' + dn + (v ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:#0B7A75;margin:0">';
+  if (fl.type === 'singleSelect') {
+    const ch = (fl.choices || []).slice(); if (v && !ch.includes(v)) ch.unshift(v);
+    return '<select class="' + cls + '" id="' + id + '" ' + dn + st + '><option value="">—</option>' + ch.map(c => '<option' + (c === v ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>';
+  }
+  if (fl.type === 'multipleSelects') {
+    const cur = v || [];
+    return '<div class="mchips" role="group" aria-label="' + esc(fl.name) + '">' + (fl.choices || []).map(c => '<button type="button" class="mchip' + (cur.includes(c) ? ' on' : '') + '" aria-pressed="' + cur.includes(c) + '" data-ms="' + esc(fl.name) + '" data-v="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>';
+  }
+  if (fl.type === 'multipleRecordLinks') {
+    const ids = v || [], open = state.picking === fl.name, o = state.linkOpts[fl.name];
+    return '<div class="lchips">' + ids.map(x => '<span class="lchip">' + esc(state.rec.names[x] || (o || []).find(y => y.id === x)?.name || x) + '<button type="button" aria-label="Remove" data-unlink="' + esc(fl.name) + '|' + x + '">×</button></span>').join('') +
+      (open ? (o ? '<select class="inp" style="width:auto;min-width:220px" data-link="' + esc(fl.name) + '"><option value="">Choose ' + esc(fl.linkedTable || '') + '…</option>' + o.filter(y => !ids.includes(y.id)).map(y => '<option value="' + y.id + '">' + esc(y.name) + '</option>').join('') + '</select>' : '<span style="font-size:12px;color:#64748B">Loading…</span>')
+        : '<button type="button" class="f-clear" data-pick="' + esc(fl.name) + '">+ Add</button>') + '</div>';
+  }
+  if (fl.type === 'multilineText' || fl.type === 'richText')
+    return '<textarea class="' + cls + '" id="' + id + '" ' + dn + ' rows="3" style="resize:vertical"' + ph + '>' + esc(v ?? '') + '</textarea>';
+  if (isNum(fl))
+    return '<input class="' + cls + ' num" type="number" step="any" min="0" inputmode="decimal" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '"' + st + ph + '>';
+  if (fl.type === 'date')
+    return '<input class="' + cls + '" type="date" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '"' + st + '>';
+  const t = fl.type === 'email' ? 'email' : fl.type === 'url' ? 'url' : fl.type === 'phoneNumber' ? 'tel' : 'text';
+  return '<input class="' + cls + '" type="' + t + '" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '"' + st + ph + '>';
+}
+const LABEL_TYPES = ['checkbox', 'singleSelect', 'multilineText', 'richText', 'number', 'currency', 'percent', 'date', 'singleLineText', 'email', 'url', 'phoneNumber'];
+// A labelled row (used for Contact and "More fields").
+function fieldHTML(fl) {
+  const labelFor = LABEL_TYPES.includes(fl.type) && !fl.readOnly;
+  return '<div class="bk-row' + (isChanged(fl.name) ? ' changed' : '') + '">' + (labelFor ? '<label for="' + fid(fl.name) + '"' : '<div class="bk-name"') + ' title="' + esc(fl.description) + '">' + esc(fl.name) +
+    (fl.readOnly && fl.type !== 'button' ? '<span class="lock" title="Calculated by Airtable">auto</span>' : '') + (labelFor ? '</label>' : '</div>') +
+    '<div style="min-width:0' + (fl.type === 'checkbox' ? ';padding:8px 0' : '') + '">' + controlHTML(fl) + '</div></div>';
+}
+
+// ---------- Which Airtable field plays which part (found by name, so small differences are fine) ----------
+const norm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
+const ORDN = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
+// Prices used for the live total while editing. Keep these the same as the Total Price (n) formulas in Airtable.
+const PRICES = { classroom: 370, session: 325, supervision: 30, party: 500, partyIncluded: 25, extraStudent: 20, kit: 25 };
+// Which fields each service needs (the same as the booking form).
+const SVC_FIELDS = {
+  'pop-up': ['classrooms'], 'residency school day': ['classrooms', 'weeks'], 'summer rising': ['classrooms', 'weeks'],
+  'residency after school': ['sessions', 'supervision'], 'slime party': ['students'], 'slime kit': ['kit', 'kits']
+};
+const SVC_BASES = { classrooms: 'Number of Classrooms', weeks: 'Number of Weeks', sessions: 'Number of Sessions', supervision: 'Extended supervision required',
+  students: 'Number of Students', kit: 'Choose Slime Kit', kits: 'Quantity of Kits' };
+const SVC_LABELS = { classrooms: 'Classrooms', weeks: 'Weeks', sessions: 'Sessions', supervision: 'Extended supervision', students: 'Students', kit: 'Slime Kit', kits: 'Kits' };
+const NG_BASES = { name: ['New Service Name'], item: ['New Service Item Name'], qty: ['New Service Item Quantity', 'New Service Quantity'],
+  price: ["New Service Item's Price", 'New Service Item Price', 'New Service Price'], total: ['New Service Total Cost', 'New Service Total'] };
+function buildRoles() {
+  const S = state.schema, byName = new Map(S.fields.map(f => [norm(f.name), f]));
+  const claimed = new Set();
+  const pick = cands => { for (const c of cands) { const f = byName.get(norm(c)); if (f && !claimed.has(f.name)) { claimed.add(f.name); return f; } } return null; };
+  const find = (re, pred) => { const f = S.fields.find(x => !claimed.has(x.name) && re.test(x.name) && (!pred || pred(x))); if (f) claimed.add(f.name); return f || null; };
+  const R = {};
+  R.details = find(/^booking details$/i);
+  R.confirm = find(/confirm service change/i);
+  // Generated docs
+  R.wo = { file: find(/^(work order|wo)( pdf| file)?$/i), ver: find(/^(wo|work order) version$/i), regen: find(/^regenerate (wo|work order)$/i), open: find(/^open (wo|work order) doc/i) };
+  R.sow = { file: find(/^sow( pdf| file)?$/i), ver: find(/^sow version$/i), regen: find(/^(re)?generate sow$/i), open: find(/^open sow doc/i) };
+  // School details
+  R.school = find(/school name/i, x => x.type === 'multipleRecordLinks') || find(/organi[sz]ation/i, x => x.type === 'multipleRecordLinks');
+  R.address = find(/school address/i); R.phone = find(/school phone/i); R.subway = find(/subway/i); R.income = find(/income category/i);
+  // General services: "Type of Service 1" … "Type of Service 6"; slot 1 fields have no ending, the others end with "(2nd Service)" or "(2)".
+  const slotNames = (base, n) => n === 1 ? [base, base + ' (1)', base + ' 1', base + ' (1st Service)']
+    : [base + ' (' + ORDN[n] + ' Service)', base + ' (' + n + ')', base + ' ' + n, base + ' (' + ORDN[n] + ')', base + ' - ' + ORDN[n] + ' Service'];
+  R.gen = [];
+  for (let n = 1; n <= 6; n++) {
+    const type = pick(['Type of Service ' + n, 'Type of Service (' + n + ')'].concat(n === 1 ? ['Type of Service'] : [ORDN[n] + ' Service']));
+    if (!type) continue;
+    const slot = { n, type, total: pick(['Total Price (' + n + ')', 'Total Price ' + n].concat(n === 1 ? ['Total Price'] : [])), add: pick(['Add ' + ORDN[n] + ' Service']), fields: {} };
+    for (const [k, base] of Object.entries(SVC_BASES)) slot.fields[k] = pick(slotNames(base, n));
+    R.gen.push(slot);
+  }
+  // Non-general services: fields end with "(1)", "(2)", "(3)".
+  R.ng = [];
+  for (let n = 1; n <= 6; n++) {
+    const slot = { n };
+    for (const [k, bases] of Object.entries(NG_BASES)) slot[k] = pick(bases.flatMap(b => [b + ' (' + n + ')', b + ' ' + n].concat(n === 1 ? [b] : [])));
+    if (!slot.name && !slot.qty && !slot.price) continue;
+    slot.add = find(new RegExp('^add\\s+' + ORDN[n] + '\\s+(new|non).*service', 'i'), x => x.type === 'checkbox');
+    R.ng.push(slot);
+  }
+  R.ngToggle = R.ng.length ? find(/non.?general/i, x => x.type === 'checkbox') : null;
+  R.claimed = claimed;
+  // Fields that change the booking price: a change here offers to update the Work Order and SOW.
+  R.priceFields = new Set();
+  R.gen.forEach(s => [s.type, s.add, ...Object.values(s.fields)].forEach(f => f && R.priceFields.add(f.name)));
+  R.ng.forEach(s => [s.name, s.item, s.qty, s.price, s.add].forEach(f => f && R.priceFields.add(f.name)));
+  if (R.ngToggle) R.priceFields.add(R.ngToggle.name);
+  state.roles = R;
+}
+const val = f => f ? state.vals[f.name] : undefined;
+const hasValue = v => !(v === null || v === undefined || v === '' || v === false || (Array.isArray(v) && !v.length));
+const toNum = v => { if (typeof v === 'number') return v; const n = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; };
+const money = n => '$' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+// ---------- General services ----------
+function svcTypeName(slot) {
+  const v = val(slot.type);
+  if (slot.type.type === 'multipleRecordLinks') { const id = (v || [])[0]; return id ? (state.rec.names[id] || ((state.linkOpts[slot.type.name] || []).find(o => o.id === id) || {}).name || '') : ''; }
+  return Array.isArray(v) ? (v[0] || '') : String(v || '');
+}
+const svcKey = slot => norm(svcTypeName(slot));
+const slotUsed = slot => hasValue(val(slot.type)) || !!state.added['g' + slot.n] || (slot.add && val(slot.add) === true && slot.n > 1);
+const slotDirty = slot => [slot.type, slot.add, ...Object.values(slot.fields)].some(f => f && isChanged(f.name));
+function svcPrice(slot) {
+  const g = k => toNum(val(slot.fields[k]));
+  switch (svcKey(slot)) {
+    case 'pop-up': return g('classrooms') * PRICES.classroom;
+    case 'residency school day': case 'summer rising': return g('classrooms') * g('weeks') * PRICES.classroom;
+    case 'residency after school': return g('sessions') * PRICES.session + (val(slot.fields.supervision) ? g('sessions') * PRICES.supervision : 0);
+    case 'slime party': return PRICES.party + Math.max(0, g('students') - PRICES.partyIncluded) * PRICES.extraStudent;
+    case 'slime kit': return g('kits') * PRICES.kit;
+  }
+  return 0;
+}
+// Airtable's Total Price (n), or the live estimate while the slot has unsaved changes.
+function svcTotal(slot) {
+  const at = slot.total ? state.rec.values[slot.total.name] : '';
+  if (!slotDirty(slot) && slot.total && String(at ?? '') !== '') return { n: toNum(at), est: false };
+  return { n: hasValue(val(slot.type)) ? svcPrice(slot) : 0, est: true };
+}
+// ---------- Non-general services ----------
+const ngUsed = s => [s.name, s.item, s.qty, s.price].some(f => f && hasValue(val(f))) || !!state.added['ng' + s.n];
+const ngDirty = s => [s.name, s.item, s.qty, s.price].some(f => f && isChanged(f.name));
+function ngTotal(s) {
+  const at = s.total ? state.rec.values[s.total.name] : '';
+  if (!ngDirty(s) && s.total && String(at ?? '') !== '') return { n: toNum(at), est: false };
+  return { n: toNum(val(s.qty)) * toNum(val(s.price)), est: true };
+}
+const genTotal = () => state.roles.gen.filter(slotUsed).reduce((a, s) => a + svcTotal(s).n, 0);
+const ngGrand = () => state.roles.ng.filter(ngUsed).reduce((a, s) => a + ngTotal(s).n, 0);
+const priceChanged = () => changedNames().some(n => state.roles.priceFields.has(n));
+
+// ---------- Blocks: open or closed ----------
+const BLOCK_KEY = 'splat.bookings.blocks.v1';
+function loadBlocks() { try { return JSON.parse(localStorage.getItem(BLOCK_KEY) || '{}') || {}; } catch (_) { return {}; } }
+function isOpen(k) {
+  if (k === 'general') return state.open.general ?? state.roles.gen.some(slotUsed);
+  if (k === 'nongen') return state.open.nongen ?? state.roles.ng.some(ngUsed);
+  const saved = loadBlocks();
+  if (k === 'docs') return saved.docs ?? false;
+  if (k === 'school') return saved.school ?? true;
+  if (k === 'contact') return saved.contact ?? true;
+  return state.open[k] ?? false;
+}
+function toggleBlock(k) {
+  const now = !isOpen(k);
+  if (['docs', 'school', 'contact'].includes(k)) { const s = loadBlocks(); s[k] = now; try { localStorage.setItem(BLOCK_KEY, JSON.stringify(s)); } catch (_) {} }
+  else state.open[k] = now;
+}
+function blockHTML(k, title, hint, right, body) {
+  const open = isOpen(k);
+  return '<section class="blk' + (open ? ' open' : '') + '" id="blk-' + k + '" aria-labelledby="blk-t-' + k + '"><div class="blk-h">' +
+    '<button type="button" class="blk-tg" data-tg="' + k + '" aria-expanded="' + open + '"><span class="chev">' + ICON.chev + '</span><span style="min-width:0"><span class="blk-t" id="blk-t-' + k + '">' + title + '</span><span class="blk-s">' + hint + '</span></span></button>' +
+    '<span class="blk-r">' + right + '</span></div>' + (open ? '<div class="blk-b">' + body + '</div>' : '') + '</section>';
+}
+
+// ---------- Booking summary (from the Booking Details field) ----------
+function summaryHTML() {
+  const R = state.roles;
+  if (!R.details) return '';
+  const raw = String(state.rec.values[R.details.name] ?? '').trim();
+  const m = raw.split(/total\s+booking\s+price\s*:?/i);
+  const services = (m[0] || '').replace(/[\/|\n]+\s*$/, '').split(/,|\n/).map(s => s.trim().replace(/^[\/|]+|[\/|]+$/g, '').trim()).filter(Boolean);
+  const total = m.length > 1 ? toNum(m[1]) : null;
+  const stale = priceChanged();
+  return '<section class="sum" id="summary" aria-label="Booking summary"><div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:0"><span class="cap">Booked services</span><span style="display:flex;flex-wrap:wrap;gap:6px">' +
+    (services.length ? services.map(s => '<span class="svc-chip">' + esc(s) + '</span>').join('') : '<span style="font-size:13px;color:#94A3B8">' + esc(raw || 'No services yet') + '</span>') + '</span></div>' +
+    (total !== null ? '<div class="sum-total' + (stale ? ' stale' : '') + '"><span class="cap">Total booking price</span><span class="big">' + money(total) + '</span></div>' : '') +
+    '<span class="sum-note" data-sumnote>' + (stale ? 'Services changed: the total updates after you save' : 'From the Booking Details field · updates after you save service changes') + '</span></section>';
+}
+
+// ---------- Generated Docs ----------
+function docInfo(d) {
+  const v = d.file ? state.rec.values[d.file.name] : null;
+  let file = null;
+  if (Array.isArray(v) && v.length) { const a = v[v.length - 1]; file = { name: a.name, url: a.url, size: a.size }; }
+  else if (typeof v === 'string' && /^https?:/.test(v)) file = { name: 'Open file', url: v };
+  const o = d.open ? state.rec.values[d.open.name] : null;
+  const openUrl = o && typeof o === 'object' ? o.url : (typeof o === 'string' && /^https?:/.test(o.trim()) ? o.trim() : '');
+  const ver = d.ver ? toNum(state.rec.values[d.ver.name]) : 0;
+  return { file, openUrl, ver, made: !!(file || openUrl || ver) };
+}
+const fmtSize = b => !b ? '' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+function docCard(kind) {
+  const d = state.roles[kind], info = docInfo(d), label = kind === 'wo' ? 'Work Order' : 'SOW', openLabel = kind === 'wo' ? 'Open WO Doc' : 'Open SOW Doc';
+  const running = state.job && (state.job.kind === kind || state.job.kind === 'both') && (kind === 'wo' || state.job.sow0.made || state.job.kind === 'sow');
+  const canRegen = d.regen && (d.regen.type === 'checkbox' || (d.regen.type === 'button' && (state.rec.values[d.regen.name] || {}).url));
+  const next = info.ver ? info.ver + 1 : 1;
+  let h = '<div class="doc-card"><div style="display:flex;align-items:flex-start;gap:12px"><div class="doc-ic ' + kind + '">' + ICON[kind] + '</div><div style="flex:1;min-width:0">' +
+    '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:16px;font-weight:800">' + label + '</span><span class="ver' + (info.made ? '' : ' none') + '">' + (info.ver ? 'v' + info.ver : info.made ? 'ready' : 'not made') + '</span></div>' +
+    '<div style="font-size:12.5px;color:#64748B;margin-top:3px">' + (info.made ? (d.ver ? 'Version ' + info.ver : 'Ready') : 'Not generated yet') + '</div></div></div>';
+  if (running) h += '<div class="doc-run"><div style="font-size:13.5px;font-weight:700;color:#08605C">Making version ' + next + '…</div><div class="bar"><div></div></div><div style="font-size:12px;color:#475569">Usually about a minute. You can keep working, the file appears here by itself.</div></div>';
+  if (info.file) h += '<a class="doc-file" href="' + esc(info.file.url) + '" target="_blank" rel="noopener"><span class="pdf">PDF</span><span style="flex:1;min-width:0"><span class="fn">' + esc(info.file.name) + '</span><span class="fm">' + esc([fmtSize(info.file.size), label + ' attachment'].filter(Boolean).join(' · ')) + '</span></span><span style="font-size:13px;font-weight:700;color:#0B7A75;display:inline-flex;align-items:center;gap:4px">' + ICON.dl + 'Download</span></a>';
+  else if (!info.made && !running) h += '<div class="doc-empty"><b>No ' + label + ' yet</b><span>' + (kind === 'sow' ? 'Generate it once the services are final.' : 'Generate it from the booking as it is now.') + ' The PDF and the Google Doc link show up here.</span></div>';
+  if (state.ask === kind) h += '<div class="doc-ask"><div style="font-size:13px;color:#7a4a1c"><b>' + (info.made ? 'Regenerate the ' + label + '?' : 'Generate the ' + label + '?') + '</b> ' + (info.made ? 'Version ' + next + ' uses the booking as it is now.' + (info.ver ? ' v' + info.ver + ' stays in the file history.' : '') : 'It uses the booking as it is now.') + '</div>' +
+    '<div style="display:flex;gap:8px"><button type="button" class="btn-line sm" data-regen-cancel>Cancel</button><button type="button" class="btn-aqua sm" data-regen-go="' + kind + '">Yes, ' + (info.made ? 'regenerate' : 'generate') + '</button></div></div>';
+  h += '<div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center">';
+  if (info.openUrl) h += '<a class="btn-aqua" href="' + esc(info.openUrl) + '" target="_blank" rel="noopener">' + openLabel + ICON.ext + '</a>';
+  if (canRegen && !running && state.ask !== kind) h += info.made ? '<button type="button" class="btn-line" data-regen="' + kind + '">' + ICON.regen + 'Regenerate</button>'
+    : '<button type="button" class="btn-aqua" data-regen="' + kind + '">' + ICON.spark + 'Generate ' + label + '</button>';
+  h += '<span style="margin-left:auto;font-size:12px;color:#64748B">' + (info.openUrl ? 'Edit the live doc in Google Docs' : '') + '</span></div></div>';
+  return h;
+}
+function docsHTML() {
+  const R = state.roles, kinds = ['wo', 'sow'].filter(k => Object.values(R[k]).some(Boolean));
+  if (!kinds.length) return '';
+  const infos = kinds.map(k => docInfo(R[k]));
+  const chips = kinds.map((k, i) => { const info = infos[i]; return '<span class="hchip">' + (k === 'wo' ? 'Work Order' : 'SOW') + ' <span class="ver' + (info.made ? '' : ' none') + '">' + (info.ver ? 'v' + info.ver : info.made ? 'ready' : 'not made') + '</span>' +
+    (info.openUrl ? '<a href="' + esc(info.openUrl) + '" target="_blank" rel="noopener" title="' + (k === 'wo' ? 'Open WO Doc' : 'Open SOW Doc') + '" aria-label="' + (k === 'wo' ? 'Open WO Doc' : 'Open SOW Doc') + '" style="display:flex;color:#0B7A75;padding:2px">' + ICON.ext + '</a>' : '') + '</span>'; }).join('');
+  const ready = infos.filter(x => x.made).length;
+  const hint = state.job ? '<span style="color:#08605C;font-weight:700">Updating ' + (state.job.kind === 'wo' ? 'the Work Order' : state.job.kind === 'sow' ? 'the SOW' : 'Work Order & SOW') + '…</span>'
+    : ready + ' of ' + kinds.length + ' ready · click to ' + (isOpen('docs') ? 'close' : 'open');
+  return blockHTML('docs', 'Generated Docs', hint, chips, '<div class="doc-grid">' + kinds.map(docCard).join('') + '</div>');
+}
+
+// ---------- School Details ----------
+function schoolHTML() {
+  const R = state.roles;
+  if (!R.school && !R.address && !R.phone && !R.subway && !R.income) return '';
+  const ids = R.school ? (state.vals[R.school.name] || []) : [];
+  const school = ids.map(x => state.rec.names[x] || x).join(', ');
+  const inc = R.income ? val(R.income) : '';
+  const right = (school ? '<span class="hchip" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(school) + '</span>' : '') + (R.income ? '<span class="inc-chip' + (inc ? '' : ' none') + '">' + esc(inc || 'No income category') + '</span>' : '');
+  const fld = (f, label, link, extra) => !f ? '' : '<div class="fld' + (extra || '') + '"><span class="fld-h"><label for="' + fid(f.name) + '">' + esc(label) + '</label>' + (link || '') + '</span>' + (f.readOnly ? controlHTML(f) : controlHTML(f, { placeholder: label })) + '</div>';
+  const addr = R.address ? String(val(R.address) || '') : '', phone = R.phone ? String(val(R.phone) || '') : '';
+  let body = '';
+  if (R.school) body += '<div class="fld"><span class="fld-h"><span>School</span><span class="lock-note">' + ICON.lock + 'Linked to Organizations · can’t be changed here</span></span>' +
+    '<div class="school-card"><span class="school-ic">' + ICON.school + '</span><span style="flex:1;min-width:0;font-size:15px;font-weight:800">' + esc(school || 'No school linked') + '</span></div></div>';
+  body += '<div class="sd-grid">' +
+    fld(R.address, 'School Address', addr ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">Open in Maps ↗</a>' : '', ' wide') +
+    fld(R.phone, 'School Phone', phone ? '<a href="tel:' + esc(phone.replace(/[^\d+]/g, '')) + '">Call</a>' : '') +
+    fld(R.subway, 'Nearest Subway');
+  if (R.income) {
+    if (R.income.type === 'singleSelect' && !R.income.readOnly) {
+      const ch = [...new Set((R.income.choices || []).concat(inc && !(R.income.choices || []).includes(inc) ? [inc] : []))];
+      body += '<div class="fld wide"><span class="fld-h"><span id="inc-l">Income Category</span></span><div role="radiogroup" aria-labelledby="inc-l" class="inc-row' + (isChanged(R.income.name) ? ' chg' : '') + '">' +
+        ch.map(c => '<button type="button" role="radio" aria-checked="' + (c === inc) + '" class="inc' + (c === inc ? ' on' : '') + '" data-income="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div></div>';
+    } else body += fld(R.income, 'Income Category', '', ' wide');
+  }
+  body += '</div>';
+  return blockHTML('school', 'School Details', esc(school ? 'Address, phone and income category for this booking' : 'Click to ' + (isOpen('school') ? 'close' : 'open')), right, body);
+}
+
+// ---------- Non-General Services ----------
+function nonGenHTML() {
+  const R = state.roles; if (!R.ng.length) return '';
+  const rows = R.ng.filter(ngUsed), free = R.ng.find(s => !ngUsed(s));
+  const hint = rows.length ? rows.length + ' of ' + R.ng.length + ' used · Total = Qty × Price' : 'None booked';
+  const right = '<span class="money-chip" data-grand="ng">' + money(ngGrand()) + '</span>';
+  let body = '';
+  if (rows.length) {
+    body += '<div class="ng-row ng-head"><span>#</span><span>Service</span><span>Item</span><span style="text-align:right">Qty</span><span style="text-align:right">Price</span><span style="text-align:right">Total</span><span></span></div>';
+    rows.forEach(s => {
+      const t = ngTotal(s), cell = (f, ph, extra) => f ? (f.readOnly ? controlHTML(f) : controlHTML(f, { placeholder: ph, cls: extra })) : '<span class="ro empty">—</span>';
+      body += '<div class="ng-row"><span class="mono-n">' + s.n + '</span>' +
+        '<span>' + (s.name ? '<label class="sr" for="' + fid(s.name.name) + '">' + esc(s.name.name) + '</label>' : '') + cell(s.name, 'e.g. Science Night') + '</span>' +
+        '<span>' + (s.item ? '<label class="sr" for="' + fid(s.item.name) + '">' + esc(s.item.name) + '</label>' : '') + cell(s.item, 'Optional item') + '</span>' +
+        '<span>' + (s.qty ? '<label class="sr" for="' + fid(s.qty.name) + '">' + esc(s.qty.name) + '</label>' : '') + cell(s.qty, '0', 'r') + '</span>' +
+        '<span class="money-in">' + (s.price ? '<label class="sr" for="' + fid(s.price.name) + '">' + esc(s.price.name) + '</label><i>$</i>' : '') + cell(s.price, '0.00', 'r') + '</span>' +
+        '<span class="tot" data-tot="ng' + s.n + '" title="' + esc(s.total ? s.total.name + ' · calculated by Airtable' : 'Qty × Price') + '">' + money(t.n) + (t.est ? '<small>est.</small>' : '') + '</span>' +
+        '<button type="button" class="xbtn" data-delng="' + s.n + '" aria-label="Remove non-general service ' + s.n + '">' + ICON.trash + '</button></div>';
+    });
+  } else body += '<div class="empty-note">No non-general services on this booking.</div>';
+  body += '<div class="blk-foot">' + (free ? '<button type="button" class="btn-line sm" data-addng="' + free.n + '">+ Add non-general service</button><span style="font-size:12px;color:#64748B">' + (R.ng.length - rows.length) + ' left</span>' : '<span style="font-size:12px;color:#64748B">All ' + R.ng.length + ' used</span>') +
+    '<span class="grand"><span class="cap">Non-general total</span><span data-grand="ng2">' + money(ngGrand()) + '</span></span></div>';
+  return blockHTML('nongen', 'Non-General Services', hint, right, body);
+}
+
+// ---------- General Services ----------
+function typeSelect(slot) {
+  const f = slot.type, v = val(f), chg = isChanged(f.name) ? ' chg' : '', id = fid(f.name);
+  const lbl = '<label class="sr" for="' + id + '">' + esc(f.name) + '</label>';
+  if (f.readOnly) return '<div class="ro">' + esc(svcTypeName(slot) || '—') + '</div>';
+  if (f.type === 'multipleRecordLinks') {
+    const cur = (v || [])[0] || '', opts = state.linkOpts[f.name];
+    if (!opts) loadLinkOpts(f.name);
+    const list = (opts || []).slice();
+    if (cur && !list.some(o => o.id === cur)) list.unshift({ id: cur, name: state.rec.names[cur] || cur });
+    return lbl + '<select class="inp type-sel' + chg + '" id="' + id + '" data-type="' + esc(f.name) + '"><option value="">' + (opts ? 'Choose a service…' : 'Loading…') + '</option>' + list.map(o => '<option value="' + esc(o.id) + '"' + (o.id === cur ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select>';
+  }
+  if (f.type === 'singleSelect') {
+    const ch = (f.choices || []).slice(); if (v && !ch.includes(v)) ch.unshift(v);
+    return lbl + '<select class="inp type-sel' + chg + '" id="' + id + '" data-f="' + esc(f.name) + '"><option value="">Choose a service…</option>' + ch.map(c => '<option' + (c === v ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>';
+  }
+  return lbl + controlHTML(f, { cls: 'type-sel' });
+}
+function generalHTML() {
+  const R = state.roles; if (!R.gen.length) return '';
+  const rows = R.gen.filter(slotUsed), free = R.gen.find(s => !slotUsed(s));
+  const right = '<span class="hchip">' + rows.length + ' of ' + R.gen.length + ' used</span><span class="money-chip" data-grand="g">' + money(genTotal()) + '</span>';
+  let body = '';
+  rows.forEach(s => {
+    const key = svcKey(s), need = SVC_FIELDS[key], t = svcTotal(s);
+    let fields = '';
+    if (!hasValue(val(s.type))) fields = '<span class="hint">Choose the service first</span>';
+    else if (!need) fields = '<span class="hint">No extra fields for this service</span>';
+    else need.forEach(k => {
+      const f = s.fields[k];
+      if (!f) { fields += '<span class="hint" title="No field named ' + esc(SVC_BASES[k]) + ' for this slot">' + SVC_LABELS[k] + ': no field</span>'; return; }
+      if (k === 'supervision' && f.type === 'checkbox' && !f.readOnly)
+        fields += '<label class="sup' + (val(f) ? ' on' : '') + (isChanged(f.name) ? ' chg' : '') + '" title="' + esc(f.name) + '"><input type="checkbox" id="' + fid(f.name) + '" data-f="' + esc(f.name) + '"' + (val(f) ? ' checked' : '') + '>Extended supervision</label>';
+      else fields += '<span class="mini" style="width:' + (k === 'kit' ? '210px' : '110px') + '"><label for="' + fid(f.name) + '" title="' + esc(f.name) + '">' + SVC_LABELS[k] + '</label>' + controlHTML(f) + '</span>';
+    });
+    body += '<div class="svc-row"><span class="slot-n">Service ' + s.n + '</span><span>' + typeSelect(s) + '</span><div class="svc-fields">' + fields + '</div>' +
+      '<span class="tot" data-tot="g' + s.n + '" title="' + esc(s.total ? s.total.name + ' · calculated by Airtable' : 'Estimated') + '"><span class="cap">Total</span>' + money(t.n) + (t.est ? '<small>est.</small>' : '') + '</span>' +
+      '<button type="button" class="xbtn" data-delsvc="' + s.n + '" aria-label="Remove service ' + s.n + '">' + ICON.trash + '</button></div>';
+  });
+  if (!rows.length) body += '<div class="empty-note">No general services on this booking.</div>';
+  body += '<div class="blk-foot">' + (free ? '<button type="button" class="btn-line sm" data-addsvc="' + free.n + '">+ Add service</button><span style="font-size:12px;color:#64748B">' + (R.gen.length - rows.length) + ' left</span>' : '<span style="font-size:12px;color:#64748B">All ' + R.gen.length + ' used</span>') +
+    '<span class="grand"><span class="cap">General total</span><span data-grand="g2">' + money(genTotal()) + '</span></span></div>' +
+    '<div style="font-size:12px;color:#64748B;margin-top:8px">Only the fields the chosen service needs are shown, as in the booking form. Totals come from Airtable’s Total Price fields; “est.” means it’s worked out here until you save.</div>';
+  return blockHTML('general', 'General Services', rows.length ? 'Type of Service 1 to ' + R.gen.length : 'None booked', right, body);
 }
 
 // ---------- The booking ----------
-function hasValue(v) { return !(v === null || v === undefined || v === '' || v === false || (Array.isArray(v) && !v.length)); }
 function renderDetail() {
   const box = document.getElementById('detail');
-  if (!state.schema) { box.innerHTML = ''; return; }
-  if (state.loading) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:#64748B">Loading booking…</div></div>'; return; }
-  if (!state.rec) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:' + (state.error ? '#a05252' : '#64748B') + '">' + esc(state.error || 'Choose a booking on the left.') + '</div></div>'; return; }
-  const S = state.schema, title = state.rec.values[S.primary] || (state.list.find(b => b.id === state.id) || {}).name || 'Booking';
-  const groups = {}; SECTIONS.forEach(([k]) => groups[k] = []);
-  S.fields.forEach(fl => { if (fl.related || fl.name === S.primary) return; groups[sectionOf(fl.name)].push(fl); });
-  let html = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px"><div><h2 style="margin:0;font-size:21px">' + esc(title) + '</h2><div style="font-size:12px;color:#64748B;margin-top:4px;font-family:\'JetBrains Mono\',monospace">Created ' + esc(fmtCreated(state.rec.created)) + '</div></div></div>';
-  for (const [key, label] of SECTIONS) {
-    const list = groups[key]; if (!list.length) continue;
-    if (key === 'other') {
-      html += '<div class="bk-sec"><h2><button type="button" class="f-clear" id="toggle-other" aria-expanded="' + state.showOther + '">' + (state.showOther ? 'Hide' : 'Show') + '</button>' + label + '<span class="count">' + list.length + '</span></h2>' + (state.showOther ? '<div class="bk-body">' + list.map(fieldHTML).join('') + '</div>' : '') + '</div>';
-      continue;
-    }
-    let inner = '';
-    if (key === 'services' || key === 'nongen') {
-      const bySlot = {}; list.forEach(fl => { const n = slotOf(fl.name, key); (bySlot[n] = bySlot[n] || []).push(fl); });
-      const head = bySlot[0] || []; delete bySlot[0];
-      inner += head.map(fieldHTML).join('');
-      const toggleOn = key !== 'nongen' || head.some(fl => /non-general/i.test(fl.name) && state.vals[fl.name]) || Object.values(bySlot).flat().some(fl => hasValue(state.vals[fl.name]));
-      if (toggleOn) Object.keys(bySlot).map(Number).sort((a, b) => a - b).forEach(n => {
-        const fields = bySlot[n], toggle = fields.find(fl => isAddToggle(fl.name));
-        const used = (toggle && state.vals[toggle.name]) || fields.some(fl => fl !== toggle && !fl.readOnly && hasValue(state.vals[fl.name]));
-        const title = (key === 'nongen' ? 'Non-general service ' : 'Service ') + n;
-        if (n > 1 && !used) { inner += '<div style="padding:6px 0"><button type="button" class="f-clear" ' + (toggle ? 'data-addslot="' + esc(toggle.name) + '"' : 'data-showslot="' + key + n + '"') + '>+ Add ' + title.toLowerCase() + '</button></div>'; if (!state['show_' + key + n]) return; }
-        inner += '<div class="slot"><div class="slot-h">' + title + '</div>' + fields.map(fieldHTML).join('') + '</div>';
-      });
-    } else inner = list.map(fieldHTML).join('');
-    html += '<div class="bk-sec"><h2>' + label + '</h2><div class="bk-body">' + inner + '</div></div>';
-  }
-  // Related tasks and events
-  const R = state.rec;
-  html += '<div class="bk-sec"><h2>Related tasks<span class="count">' + R.tasks.length + '</span></h2><div class="bk-body">' +
-    (R.tasks.length ? R.tasks.map(t => '<div class="rel-row" style="grid-template-columns:minmax(0,1fr) auto"><div style="font-weight:600">' + esc(t.name) + '</div><a href="tasks.html?q=' + encodeURIComponent(t.name) + '" style="font-weight:600;font-size:13px">Open in Tasks →</a></div>').join('') : '<div class="ro empty" style="padding:10px 0">No tasks for this booking.</div>') + '</div></div>';
-  html += '<div class="bk-sec"><h2>Related events<span class="count">' + R.events.length + '</span></h2><div class="bk-body">' +
-    (R.events.length ? R.events.map(e => '<div class="rel-row"><div style="font-weight:600;font-family:\'JetBrains Mono\',monospace;font-size:12.5px">' + esc(fmtDay(e.date)) + '</div><div style="font-family:\'JetBrains Mono\',monospace;font-size:12.5px;color:#475569">' + (e.start ? esc(fmtTime(e.start)) + (e.end ? '–' + esc(fmtTime(e.end)) : '') : '') + '</div>' +
+  if (!state.schema) { box.innerHTML = ''; renderBar(); return; }
+  if (state.loading) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:#64748B">Loading booking…</div></div>'; renderBar(); return; }
+  if (!state.rec) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:' + (state.error ? '#a05252' : '#64748B') + '">' + esc(state.error || 'Choose a booking on the left.') + '</div></div>'; renderBar(); return; }
+  const S = state.schema, R = state.roles, title = state.rec.values[S.primary] || (state.list.find(b => b.id === state.id) || {}).name || 'Booking';
+  // Fields not used by a block above: Contact, then "More fields" (closed).
+  const contact = [], other = [];
+  S.fields.forEach(fl => {
+    if (fl.related || fl.name === S.primary || R.claimed.has(fl.name)) return;
+    if (/^add\s+(2nd|3rd|4th|5th|6th)\s+service/i.test(fl.name) || /^total price/i.test(fl.name)) return;
+    (sectionOf(fl.name) === 'contact' ? contact : other).push(fl);
+  });
+  let html = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px"><div><h2 style="margin:0;font-family:\'Fredoka\',sans-serif;font-size:22px;font-weight:600">' + esc(title) + '</h2><div style="font-size:12px;color:#64748B;margin-top:4px;font-family:\'JetBrains Mono\',monospace">Created ' + esc(fmtCreated(state.rec.created)) + '</div></div></div>';
+  html += summaryHTML() + docsHTML() + schoolHTML();
+  if (contact.length) html += blockHTML('contact', 'Contact', 'Who booked', '', contact.map(fieldHTML).join(''));
+  html += nonGenHTML() + generalHTML();
+  if (other.length) html += blockHTML('other', 'More fields', other.length + (other.length === 1 ? ' other field' : ' other fields') + ' from the booking form', '', other.map(fieldHTML).join(''));
+  const Rr = state.rec;
+  html += '<div class="bk-sec"><h2>Related tasks<span class="count">' + Rr.tasks.length + '</span></h2><div class="bk-body">' +
+    (Rr.tasks.length ? Rr.tasks.map(t => '<div class="rel-row" style="grid-template-columns:minmax(0,1fr) auto"><div style="font-weight:600">' + esc(t.name) + '</div><a href="tasks.html?q=' + encodeURIComponent(t.name) + '" style="font-weight:600;font-size:13px">Open in Tasks →</a></div>').join('') : '<div class="ro empty" style="padding:10px 0">No tasks for this booking.</div>') + '</div></div>';
+  html += '<div class="bk-sec"><h2>Related events<span class="count">' + Rr.events.length + '</span></h2><div class="bk-body">' +
+    (Rr.events.length ? Rr.events.map(e => '<div class="rel-row"><div style="font-weight:600;font-family:\'JetBrains Mono\',monospace;font-size:12.5px">' + esc(fmtDay(e.date)) + '</div><div style="font-family:\'JetBrains Mono\',monospace;font-size:12.5px;color:#475569">' + (e.start ? esc(fmtTime(e.start)) + (e.end ? '–' + esc(fmtTime(e.end)) : '') : '') + '</div>' +
       '<div style="min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(e.name || 'Event') + '</div><div style="font-size:12px;color:#64748B">' + esc(e.status || '') + ' · ' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up' + (e.calendarType ? ' · ' + esc(e.calendarType) : '') + '</div></div>' +
-      '<a href="index.html' + (e.calendarType ? '' : '') + '" style="font-weight:600;font-size:13px">Events Calendar →</a></div>').join('') : '<div class="ro empty" style="padding:10px 0">No events yet. Choose days on the task to create them.</div>') + '</div></div>';
-  const ch = changedNames();
-  if (ch.length) html += '<div class="savebar" role="region" aria-label="Unsaved changes"><span style="font-size:13px"><b>' + ch.length + ' unsaved change' + (ch.length === 1 ? '' : 's') + '</b> · ' + esc(ch.slice(0, 3).join(', ')) + (ch.length > 3 ? '…' : '') + '</span><span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn-ghost" id="discard">Discard</button><button type="button" class="btn" id="save"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save to Airtable') + '</button></span></div>';
+      '<a href="index.html" style="font-weight:600;font-size:13px">Events Calendar →</a></div>').join('') : '<div class="ro empty" style="padding:10px 0">No events yet. Choose days on the task to create them.</div>') + '</div></div>';
   box.innerHTML = html;
   wire(box);
+  renderBar();
+}
+// Re-draw one block only (keeps the cursor where it is in the other blocks).
+function renderBlock(k) {
+  const fn = { summary: summaryHTML, docs: docsHTML, school: schoolHTML, nongen: nonGenHTML, general: generalHTML }[k];
+  if (!fn) { renderDetail(); return; }
+  const el = document.getElementById(k === 'summary' ? 'summary' : 'blk-' + k); if (!el) return;
+  const html = fn();
+  const tmp = document.createElement('div'); tmp.innerHTML = html; const n = tmp.firstElementChild; if (!n) return;
+  el.replaceWith(n); wire(n);
+}
+// Save bar, outside the booking, so it can appear without re-drawing the fields you're typing in.
+function renderBar() {
+  const mount = document.getElementById('savebar-mount');
+  const ch = state.rec ? changedNames() : [];
+  if (!ch.length) { mount.innerHTML = ''; return; }
+  const showConfirm = state.roles.confirm && priceChanged();
+  mount.innerHTML = '<div class="savebar" role="region" aria-label="Unsaved changes"><span style="font-size:13px"><b>' + ch.length + ' unsaved change' + (ch.length === 1 ? '' : 's') + '</b> · ' + esc(ch.slice(0, 3).join(', ')) + (ch.length > 3 ? '…' : '') + '</span>' +
+    (showConfirm ? '<label class="sb-confirm" title="Ticks “' + esc(state.roles.confirm.name) + '” in Airtable"><input type="checkbox" id="sb-confirm"' + (state.confirm ? ' checked' : '') + '>Update Work Order &amp; SOW after saving</label>' : '') +
+    '<span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn-ghost" id="discard">Discard</button><button type="button" class="btn-aqua sm" id="save"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save to Airtable') + '</button></span></div>';
+  const c = document.getElementById('sb-confirm'); if (c) c.onchange = () => { state.confirm = c.checked; };
+  document.getElementById('discard').onclick = () => { state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; renderDetail(); };
+  document.getElementById('save').onclick = save;
+}
+// While typing: update totals, the summary note and the save bar, without re-drawing the inputs.
+function liveUpdate() {
+  const R = state.roles, box = document.getElementById('detail');
+  R.gen.forEach(s => { const el = box.querySelector('[data-tot="g' + s.n + '"]'); if (el) { const t = svcTotal(s); el.innerHTML = '<span class="cap">Total</span>' + money(t.n) + (t.est ? '<small>est.</small>' : ''); } });
+  R.ng.forEach(s => { const el = box.querySelector('[data-tot="ng' + s.n + '"]'); if (el) { const t = ngTotal(s); el.innerHTML = money(t.n) + (t.est ? '<small>est.</small>' : ''); } });
+  box.querySelectorAll('[data-grand="g"],[data-grand="g2"]').forEach(el => { el.textContent = money(genTotal()); });
+  box.querySelectorAll('[data-grand="ng"],[data-grand="ng2"]').forEach(el => { el.textContent = money(ngGrand()); });
+  const sum = box.querySelector('#summary');
+  if (sum) { const st = priceChanged(); sum.querySelector('[data-sumnote]').textContent = st ? 'Services changed: the total updates after you save' : 'From the Booking Details field · updates after you save service changes'; const t = sum.querySelector('.sum-total'); if (t) t.classList.toggle('stale', st); }
+  renderBar();
 }
 function set(name, value) { state.vals[name] = value; }
+async function loadLinkOpts(name) {
+  if (state.linkOpts[name] || state.loadingOpts[name]) return;
+  state.loadingOpts[name] = true;
+  await Promise.resolve(); // never re-draw while the block is still being built
+  try { state.linkOpts[name] = state.preview ? PREVIEW.linkOpts : (await getJSON(API + '?resource=link-options&field=' + encodeURIComponent(name))).options; }
+  catch (err) { toast('Could not load options: ' + err.message); state.linkOpts[name] = []; }
+  state.loadingOpts[name] = false;
+  renderBlock('general');
+}
+// Clear every field of a slot (and its "Add nth Service" box).
+function clearFields(list) {
+  list.filter(Boolean).forEach(f => { if (f.readOnly) return; set(f.name, f.type === 'checkbox' ? false : ['multipleRecordLinks', 'multipleSelects'].includes(f.type) ? [] : null); });
+}
 function wire(box) {
   box.querySelectorAll('[data-f]').forEach(el => {
-    const fl = state.schema.fields.find(x => x.name === el.dataset.f);
-    const read = () => fl.type === 'checkbox' ? el.checked : ['number', 'currency', 'percent'].includes(fl.type) ? (el.value === '' ? null : Number(el.value)) : (el.value === '' && ['singleSelect', 'date'].includes(fl.type) ? null : el.value);
-    if (['checkbox', 'singleSelect', 'date'].includes(fl.type)) el.onchange = () => { set(fl.name, read()); renderDetail(); };
-    else { el.oninput = () => { set(fl.name, read()); syncBar(); el.closest('.bk-row').classList.toggle('changed', JSON.stringify(state.vals[fl.name] ?? null) !== JSON.stringify(state.rec.values[fl.name] ?? null)); }; el.onchange = () => renderDetail(); }
+    const fl = state.schema.fields.find(x => x.name === el.dataset.f); if (!fl) return;
+    const read = () => fl.type === 'checkbox' ? el.checked : isNum(fl) ? (el.value === '' ? null : Number(el.value)) : (el.value === '' && ['singleSelect', 'date'].includes(fl.type) ? null : el.value);
+    const blk = el.closest('.blk');
+    if (['checkbox', 'singleSelect', 'date'].includes(fl.type)) el.onchange = () => { set(fl.name, read()); if (blk) { renderBlock(blk.id.slice(4)); renderBlock('summary'); liveUpdate(); } else renderDetail(); };
+    else {
+      el.oninput = () => {
+        set(fl.name, read());
+        el.classList.toggle('chg', isChanged(fl.name));
+        const row = el.closest('.bk-row'); if (row) row.classList.toggle('changed', isChanged(fl.name));
+        liveUpdate();
+      };
+    }
   });
   box.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const n = b.dataset.ms, cur = (state.vals[n] || []).slice(), i = cur.indexOf(b.dataset.v); i >= 0 ? cur.splice(i, 1) : cur.push(b.dataset.v); set(n, cur); renderDetail(); });
   box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = () => { const [n, x] = b.dataset.unlink.split('|'); set(n, (state.vals[n] || []).filter(y => y !== x)); renderDetail(); });
   box.querySelectorAll('[data-pick]').forEach(b => b.onclick = async () => {
     const n = b.dataset.pick; state.picking = n; renderDetail();
-    if (!state.linkOpts[n]) { try { state.linkOpts[n] = state.preview ? [{ id: 'recPrevOpt000001', name: 'Pop-Up' }, { id: 'recPrevOpt000002', name: 'Slime Party' }] : (await getJSON(API + '?resource=link-options&field=' + encodeURIComponent(n))).options; } catch (err) { state.picking = ''; toast('Could not load options: ' + err.message); } renderDetail(); }
+    if (!state.linkOpts[n]) { try { state.linkOpts[n] = state.preview ? PREVIEW.linkOpts : (await getJSON(API + '?resource=link-options&field=' + encodeURIComponent(n))).options; } catch (err) { state.picking = ''; toast('Could not load options: ' + err.message); } renderDetail(); }
   });
   box.querySelectorAll('[data-link]').forEach(s => s.onchange = () => { const n = s.dataset.link; if (s.value) { set(n, (state.vals[n] || []).concat(s.value)); const o = state.linkOpts[n].find(x => x.id === s.value); if (o) state.rec.names[o.id] = o.name; } state.picking = ''; renderDetail(); });
-  box.querySelectorAll('[data-addslot]').forEach(b => b.onclick = () => { set(b.dataset.addslot, true); renderDetail(); });
-  box.querySelectorAll('[data-showslot]').forEach(b => b.onclick = () => { state['show_' + b.dataset.showslot] = true; renderDetail(); });
-  const tog = box.querySelector('#toggle-other'); if (tog) tog.onclick = () => { state.showOther = !state.showOther; renderDetail(); };
-  const d = box.querySelector('#discard'); if (d) d.onclick = () => { state.vals = JSON.parse(JSON.stringify(state.rec.values)); renderDetail(); };
-  const sv = box.querySelector('#save'); if (sv) sv.onclick = save;
+  box.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { toggleBlock(b.dataset.tg); if (b.dataset.tg === 'other' || b.dataset.tg === 'contact') renderDetail(); else renderBlock(b.dataset.tg); const n = document.querySelector('[data-tg="' + b.dataset.tg + '"]'); if (n) n.focus(); });
+  // Service type (link to Services): one service per slot.
+  box.querySelectorAll('[data-type]').forEach(s => s.onchange = () => {
+    const n = s.dataset.type, o = (state.linkOpts[n] || []).find(x => x.id === s.value);
+    if (o) state.rec.names[o.id] = o.name;
+    set(n, s.value ? [s.value] : []); renderBlock('general'); liveUpdate();
+  });
+  box.querySelectorAll('[data-income]').forEach(b => b.onclick = () => { set(state.roles.income.name, b.dataset.income); renderBlock('school'); liveUpdate(); const n = document.querySelector('[data-income="' + CSS.escape(b.dataset.income) + '"]'); if (n) n.focus(); });
+  box.querySelectorAll('[data-addsvc]').forEach(b => b.onclick = () => {
+    const s = state.roles.gen.find(x => x.n === +b.dataset.addsvc);
+    state.added['g' + s.n] = true; if (s.add && !s.add.readOnly) set(s.add.name, true);
+    state.open.general = true; renderBlock('general'); liveUpdate();
+    const el = document.getElementById(fid(s.type.name)); if (el) el.focus();
+  });
+  box.querySelectorAll('[data-delsvc]').forEach(b => b.onclick = () => {
+    const s = state.roles.gen.find(x => x.n === +b.dataset.delsvc);
+    clearFields([s.type, s.n > 1 ? s.add : null, ...Object.values(s.fields)]); state.added['g' + s.n] = false;
+    renderBlock('general'); liveUpdate();
+    toast('Service ' + s.n + ' removed. Save to apply it in Airtable.');
+  });
+  box.querySelectorAll('[data-addng]').forEach(b => b.onclick = () => {
+    const R = state.roles, s = R.ng.find(x => x.n === +b.dataset.addng);
+    state.added['ng' + s.n] = true; if (s.add && !s.add.readOnly) set(s.add.name, true);
+    if (R.ngToggle && !R.ngToggle.readOnly) set(R.ngToggle.name, true);
+    state.open.nongen = true; renderBlock('nongen'); liveUpdate();
+    const el = s.name && document.getElementById(fid(s.name.name)); if (el) el.focus();
+  });
+  box.querySelectorAll('[data-delng]').forEach(b => b.onclick = () => {
+    const R = state.roles, s = R.ng.find(x => x.n === +b.dataset.delng);
+    clearFields([s.name, s.item, s.qty, s.price, s.add]); state.added['ng' + s.n] = false;
+    if (R.ngToggle && !R.ng.some(ngUsed)) set(R.ngToggle.name, false);
+    renderBlock('nongen'); liveUpdate();
+    toast('Non-general service ' + s.n + ' removed. Save to apply it in Airtable.');
+  });
+  // Generated docs: ask first, then tick the Regenerate box (or open the button's link) and watch for the new file.
+  box.querySelectorAll('[data-regen]').forEach(b => b.onclick = () => { state.ask = b.dataset.regen; renderBlock('docs'); const y = document.querySelector('[data-regen-go]'); if (y) y.focus(); });
+  box.querySelectorAll('[data-regen-cancel]').forEach(b => b.onclick = () => { const k = state.ask; state.ask = ''; renderBlock('docs'); const n = document.querySelector('[data-regen="' + k + '"]'); if (n) n.focus(); });
+  box.querySelectorAll('[data-regen-go]').forEach(b => b.onclick = () => regenerate(b.dataset.regenGo));
 }
-function syncBar() {
-  const n = changedNames().length, bar = document.querySelector('.savebar');
-  if (!!bar !== !!n) renderDetail();
-  else if (bar) bar.querySelector('b').textContent = n + ' unsaved change' + (n === 1 ? '' : 's');
+function docsSnapshot() { const R = state.roles; return { wo: docInfo(R.wo), sow: docInfo(R.sow) }; }
+const docKey = i => JSON.stringify([i.ver, i.file && i.file.url, i.openUrl]);
+async function regenerate(kind) {
+  const d = state.roles[kind]; state.ask = '';
+  if (state.preview) { toast('Generating is disabled in preview mode.'); renderBlock('docs'); return; }
+  const snap = docsSnapshot();
+  try {
+    if (d.regen.type === 'button') { const v = state.rec.values[d.regen.name]; if (v && v.url) window.open(v.url, '_blank', 'noopener'); }
+    else await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields: { [d.regen.name]: true }, pulse: [d.regen.name], quick: true }) });
+    startJob(kind, snap);
+  } catch (err) { toast('Could not start it: ' + err.message); renderBlock('docs'); }
+}
+function startJob(kind, snap) {
+  state.job = { kind, id: state.id, start: Date.now(), wo0: snap.wo, sow0: snap.sow };
+  renderBlock('docs');
+  clearTimeout(state.jobTimer); state.jobTimer = setTimeout(pollDocs, 5000);
+}
+// Every 6 s, re-read the booking and refresh only the docs and the summary, until the new file is there.
+async function pollDocs() {
+  const job = state.job; if (!job) return;
+  if (job.id !== state.id) { state.job = null; return; }
+  if (Date.now() - job.start > 4 * 60000) { state.job = null; renderBlock('docs'); toast('The docs are taking longer than usual. Press Refresh in a minute.'); return; }
+  try {
+    const r = await getJSON(API + '?resource=booking&id=' + encodeURIComponent(job.id));
+    if (job !== state.job || job.id !== state.id) return;
+    const R = state.roles, keys = [R.details, R.confirm, ...Object.values(R.wo), ...Object.values(R.sow)].filter(Boolean).map(f => f.name);
+    keys.forEach(k => { const unsaved = isChanged(k); state.rec.values[k] = r.values[k]; if (!unsaved) state.vals[k] = r.values[k]; });
+    const now = docsSnapshot();
+    const woDone = docKey(now.wo) !== docKey(job.wo0), sowDone = docKey(now.sow) !== docKey(job.sow0);
+    const done = job.kind === 'wo' ? woDone : job.kind === 'sow' ? sowDone : (woDone && (sowDone || !job.sow0.made));
+    if (done) { state.job = null; toast(job.kind === 'sow' ? 'SOW is ready' : job.kind === 'wo' ? 'Work Order is ready' : 'Work Order & SOW updated'); }
+    renderBlock('docs'); renderBlock('summary');
+  } catch (_) {}
+  if (state.job === job) state.jobTimer = setTimeout(pollDocs, 6000);
 }
 async function save() {
   const names = changedNames(); if (!names.length || state.busy) return;
   if (state.preview) { toast('Saving is disabled in preview mode.'); return; }
-  const fields = {}; names.forEach(n => { fields[n] = state.vals[n]; });
-  state.busy = true; renderDetail();
+  const R = state.roles, fields = {}; names.forEach(n => { fields[n] = state.vals[n]; });
+  const regen = R.confirm && !R.confirm.readOnly && priceChanged() && state.confirm;
+  if (regen) fields[R.confirm.name] = true;
+  const snap = docsSnapshot();
+  state.busy = true; renderBar();
   try {
-    state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields }) });
-    state.vals = JSON.parse(JSON.stringify(state.rec.values));
+    state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields, pulse: regen ? [R.confirm.name] : [] }) });
+    state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.confirm = true;
     const b = state.list.find(x => x.id === state.id); if (b && state.rec.values[state.schema.primary]) b.name = state.rec.values[state.schema.primary];
-    toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved'); renderList();
-  } catch (err) { toast('Could not save: ' + err.message); }
-  state.busy = false; renderDetail();
+    toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved' + (regen ? '. Updating Work Order & SOW…' : '')); renderList();
+    state.busy = false; renderDetail();
+    if (regen) startJob('both', snap);
+  } catch (err) { toast('Could not save: ' + err.message); state.busy = false; renderBar(); }
 }
 
-const PREVIEW = {
-  schema: { table: 'Bookings', primary: 'Booking Name', fields: [
-    { name: 'Booking Name', type: 'formula', readOnly: true }, { name: 'School Name (Organizations)', type: 'multipleRecordLinks', linkedTable: 'Organizations' },
-    { name: 'School Address', type: 'multipleLookupValues', readOnly: true }, { name: 'Income Category', type: 'singleSelect', choices: ['Low', 'Middle', 'High'] },
-    { name: 'Contact Name', type: 'singleLineText' }, { name: 'Contact Email', type: 'email' },
-    { name: 'Non-general Service?', type: 'checkbox' }, { name: 'New Service Name (1)', type: 'singleLineText' },
-    { name: 'Type of Service 1', type: 'multipleRecordLinks', linkedTable: 'Services' }, { name: 'Number of Classrooms', type: 'number' },
-    { name: 'Add 2nd Service', type: 'checkbox' }, { name: '2nd Service', type: 'multipleRecordLinks', linkedTable: 'Services' }, { name: 'Number of Weeks (2nd Service)', type: 'number' },
-    { name: 'Add 3rd Service', type: 'checkbox' }, { name: 'Type of Service 3', type: 'multipleRecordLinks', linkedTable: 'Services' },
-    { name: 'Work Order', type: 'multipleAttachments', readOnly: true }, { name: 'WO Version', type: 'number' }, { name: 'Regenerate Work Order', type: 'checkbox' }, { name: 'Open WO Doc', type: 'button', readOnly: true },
-    { name: 'Tasks', type: 'multipleRecordLinks', related: 'tasks' }, { name: 'Notes', type: 'multilineText' }] },
-  list: [{ id: 'recPreviewBook001', name: 'Pedro Lopez PS 000 - 12-14-2026', created: '2026-12-14T15:00:00Z' }, { id: 'recPreviewBook002', name: 'P.S. 53 - 12-10-2026', created: '2026-12-10T15:00:00Z' }],
-  rec: { id: 'recPreviewBook001', created: '2026-12-14T15:00:00Z', names: { recOrg00000000001: 'Pedro Lopez PS 000', recSvc00000000001: 'Pop-Up' },
-    values: { 'Booking Name': 'Pedro Lopez PS 000 - 12-14-2026', 'School Name (Organizations)': ['recOrg00000000001'], 'School Address': '', 'Income Category': null, 'Contact Name': 'Pedro Lopez', 'Contact Email': 'pedro@example.org',
-      'Non-general Service?': false, 'New Service Name (1)': null, 'Type of Service 1': ['recSvc00000000001'], 'Number of Classrooms': 10, 'Add 2nd Service': false, '2nd Service': [], 'Number of Weeks (2nd Service)': null, 'Add 3rd Service': false, 'Type of Service 3': [],
-      'Work Order': [], 'WO Version': 0, 'Regenerate Work Order': false, 'Open WO Doc': { label: 'Edit', url: 'https://example.org' }, 'Tasks': [], 'Notes': '' },
-    tasks: [{ id: 'recTask0000000001', name: 'Pedro Lopez PS 000 - Pop-Up' }],
-    events: [{ id: 'recEvt00000000001', date: '2026-12-15', start: '10:00', end: '14:00', status: 'Active', users: 1, limit: 6, calendarType: '', name: 'Pedro Lopez PS 000 - Pop-Up' }] }
-};
+const PREVIEW = (() => {
+  const F = (name, type, x) => Object.assign({ name, type, description: '' }, x || {});
+  const RO = { readOnly: true };
+  const fields = [
+    F('Booking Name', 'formula', RO), F('Booking Details', 'formula', RO), F('Confirm Service Change', 'checkbox'),
+    F('Work Order', 'multipleAttachments', RO), F('WO Version', 'number'), F('Regenerate Work Order', 'checkbox'), F('Open WO Doc', 'button', RO),
+    F('SOW', 'multipleAttachments', RO), F('SOW Version', 'number'), F('Regenerate SOW', 'checkbox'), F('Open SOW Doc', 'button', RO),
+    F('School Name (Organizations)', 'multipleRecordLinks', { linkedTable: 'Organizations' }), F('School Address', 'singleLineText'), F('School Phone', 'phoneNumber'), F('Nearest Subway', 'singleLineText'),
+    F('Income Category', 'singleSelect', { choices: ['Private', 'DYCD', 'PTA', 'Charter', 'DOE', 'City Agency'] }),
+    F('Contact Name', 'singleLineText'), F('Contact Email', 'email'), F('Contact Phone', 'phoneNumber'),
+    F('Non-General Service?', 'checkbox')
+  ];
+  for (let n = 1; n <= 3; n++) fields.push(F('New Service Name (' + n + ')', 'singleLineText'), F('New Service Item Name (' + n + ')', 'singleLineText'), F('New Service Item Quantity (' + n + ')', 'number'), F("New Service Item's Price (" + n + ')', 'currency'), F('New Service Total Cost (' + n + ')', 'formula', RO));
+  const sfx = n => n === 1 ? '' : ' (' + ['', '', '2nd', '3rd', '4th', '5th', '6th'][n] + ' Service)';
+  for (let n = 1; n <= 6; n++) {
+    if (n > 1) fields.push(F('Add ' + ['', '', '2nd', '3rd', '4th', '5th', '6th'][n] + ' Service', 'checkbox'));
+    fields.push(F('Type of Service ' + n, 'multipleRecordLinks', { linkedTable: 'Services' }), F('Number of Classrooms' + sfx(n), 'number'), F('Number of Weeks' + sfx(n), 'number'), F('Number of Sessions' + sfx(n), 'number'),
+      F('Extended supervision required' + sfx(n), 'checkbox'), F('Number of Students' + sfx(n), 'number'), F('Choose Slime Kit' + sfx(n), 'singleSelect', { choices: ['NYC Slime Kit', 'Snake & Jelly Kit', 'Monster Kit'] }),
+      F('Quantity of Kits' + sfx(n), 'number'), F('Total Price (' + n + ')', 'formula', RO));
+  }
+  fields.push(F('Notes', 'multilineText'), F('Tasks', 'multipleRecordLinks', { related: 'tasks', linkedTable: 'Tasks' }));
+  const values = {};
+  fields.forEach(f => { values[f.name] = f.type === 'checkbox' ? false : ['multipleRecordLinks', 'multipleAttachments'].includes(f.type) ? [] : f.readOnly ? '' : null; });
+  Object.assign(values, {
+    'Booking Name': 'BNS PS 146K - 09-24-2026', 'Booking Details': 'Pop-Up, Residency After School / Total Booking Price: $5,970',
+    'Work Order': [{ name: 'WO_BNS-PS146K_v3.pdf', url: 'https://example.org/wo.pdf', size: 188416 }], 'WO Version': 3, 'Open WO Doc': { label: 'Open', url: 'https://docs.google.com/document/d/example' },
+    'SOW': [], 'SOW Version': 0, 'Open SOW Doc': null,
+    'School Name (Organizations)': ['recOrg00000000001'], 'School Address': '345 Holmes Ln, Brooklyn, NY 11236', 'School Phone': '(718) 555-0146', 'Nearest Subway': 'L to Rockaway Pkwy',
+    'Income Category': 'DOE', 'Contact Name': 'Pedro Lopez', 'Contact Email': 'pedro@example.org',
+    'Type of Service 1': ['recSvc00000000001'], 'Number of Classrooms': 6, 'Total Price (1)': '$2,220',
+    'Add 2nd Service': true, 'Type of Service 2': ['recSvc00000000003'], 'Number of Sessions (2nd Service)': 10, 'Extended supervision required (2nd Service)': true, 'Total Price (2)': '$3,550',
+    'Non-General Service?': true, 'New Service Name (1)': 'Science Night', 'New Service Item Name (1)': 'Goggles', 'New Service Item Quantity (1)': 20, "New Service Item's Price (1)": 10, 'New Service Total Cost (1)': '$200'
+  });
+  return {
+    schema: { table: 'Bookings', primary: 'Booking Name', fields },
+    list: [{ id: 'recPreviewBook001', name: 'BNS PS 146K - 09-24-2026', created: '2026-09-24T15:00:00Z' }, { id: 'recPreviewBook002', name: 'P.S. 53 - 12-10-2026', created: '2026-12-10T15:00:00Z' }],
+    linkOpts: [{ id: 'recSvc00000000001', name: 'Pop-Up' }, { id: 'recSvc00000000002', name: 'Residency School Day' }, { id: 'recSvc00000000003', name: 'Residency After School' },
+      { id: 'recSvc00000000004', name: 'Slime Party' }, { id: 'recSvc00000000005', name: 'Slime Kit' }, { id: 'recSvc00000000006', name: 'Summer Rising' }],
+    rec: { id: 'recPreviewBook001', created: '2026-09-24T15:00:00Z', values,
+      names: { recOrg00000000001: 'BNS PS 146K', recSvc00000000001: 'Pop-Up', recSvc00000000003: 'Residency After School' },
+      tasks: [{ id: 'recTask0000000001', name: 'BNS PS 146K - Pop-Up' }],
+      events: [{ id: 'recEvt00000000001', date: '2026-10-02', start: '10:00', end: '14:00', status: 'Active', users: 1, limit: 6, calendarType: '', name: 'BNS PS 146K - Pop-Up' }] }
+  };
+})();
 
 document.getElementById('search').oninput = e => { state.query = e.target.value; renderList(); };
 document.getElementById('refresh').onclick = () => { if (!confirmLeave()) return; state.linkOpts = {}; boot(); };
