@@ -34,7 +34,7 @@
   .card { background:#fff; border:1px solid #E2E8F0; border-radius:8px; padding:18px 20px; display:grid; grid-template-columns:minmax(0,1fr) 170px; gap:18px; align-items:start; }
   .pill { display:inline-block; font-size:12px; font-weight:600; padding:3px 10px; border-radius:4px; }
   .days { margin-top:12px; border:1px solid #F1F5F9; border-radius:6px; overflow:hidden; }
-  .day { display:grid; grid-template-columns:150px 130px minmax(0,1fr) 110px; gap:12px; padding:9px 12px; font-size:13px; border-top:1px solid #F1F5F9; align-items:center; }
+  .day { display:grid; grid-template-columns:140px 180px minmax(0,1fr) auto; gap:12px; padding:9px 12px; font-size:13px; border-top:1px solid #F1F5F9; align-items:center; }
   .day:first-child { border-top:none; }
   .backdrop { position:fixed; inset:0; background:rgba(16,38,42,0.45); display:flex; align-items:center; justify-content:center; padding:24px; z-index:60; }
   .modal { background:#fff; border-radius:8px; width:100%; max-width:760px; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
@@ -60,8 +60,8 @@
   .fbar .inp { width:auto; padding:7px 10px; font-size:13px; }
   .fbar .f-lbl { font-size:13px; font-weight:700; color:#0F172A; display:inline-flex; align-items:center; gap:6px; }
   .fbar .f-note { font-size:12px; color:#64748B; margin-left:auto; }
-  .fbar .f-clear { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; border-radius:6px; font-size:12px; font-weight:600; padding:6px 10px; }
-  .fbar .f-clear:hover { background:#F1F5F9; }
+  .f-clear { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; border-radius:6px; font-size:12px; font-weight:600; padding:6px 10px; }
+  .f-clear:hover { background:#F1F5F9; }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#0F172A; color:#fff; padding:14px 20px; border-radius:8px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
   @media (max-width: 720px) {
     .topbar { padding:12px 16px; }
@@ -129,7 +129,7 @@
 
 <script>
 const API = '/.netlify/functions/airtable';
-const state = { tasks: [], taskFields: {}, filter: loadFilter(), loading: true, error: null, preview: false, tab: 'needs', query: '', open: new Set(), modal: null };
+const state = { tasks: [], taskFields: {}, filter: loadFilter(), loading: true, error: null, preview: false, tab: 'all', query: '', open: new Set(), modal: null };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const todayISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const fmtDay = iso => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : 'TBD';
@@ -165,6 +165,8 @@ async function load() {
   try {
     const d = await getJSON(API + '?resource=tasks');
     state.tasks = d.tasks || []; state.taskFields = d.taskFields || {}; state.preview = false;
+    // Newest first, by Airtable's Created Date (or the record's created time).
+    state.tasks.sort((a, b) => String(b.createdDate || b.created || '').localeCompare(String(a.createdDate || a.created || '')));
   } catch (err) {
     if (err.notDeployed) { state.tasks = previewTasks(); state.preview = true; }
     else state.error = err.message;
@@ -297,7 +299,17 @@ function render() {
     const rows = days.map(e => '<div class="day"><div style="font-weight:600">' + esc(fmtDay(e.date)) + '</div>' +
       '<div style="font-family:\'JetBrains Mono\',monospace;color:#475569">' + esc(fmtTime(e.start)) + (e.end ? ' to ' + esc(fmtTime(e.end)) : '') + '</div>' +
       '<div style="color:#475569">' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up</div>' +
-      '<div><span class="pill" style="background:' + (e.staff ? '#eef2f7' : '#fdf1e7') + ';color:' + (e.staff ? '#4a5b73' : '#9a6234') + '">' + (e.staff ? e.staff + ' staff' : 'No staff') + '</span></div></div>').join('');
+      '<div style="display:flex;align-items:center;gap:8px;justify-content:space-between"><span class="pill" style="background:' + (e.staff ? '#eef2f7' : '#fdf1e7') + ';color:' + (e.staff ? '#4a5b73' : '#9a6234') + '">' + (e.staff ? e.staff + ' staff' : 'No staff') + '</span>' +
+        '<button type="button" class="f-clear" data-rmday="' + t.id + '|' + e.date + '" aria-label="Remove ' + esc(fmtDay(e.date)) + '">Remove</button></div></div>').join('');
+    // Task "Dates" (Airtable) and its active events should be the same days. Show a fix when they aren't.
+    const evDays = [...new Set(days.map(e => e.date).filter(Boolean))].sort(), tDays = t.taskDates || [];
+    const inSync = evDays.length === tDays.length && evDays.every((d, i) => d === tDays[i]);
+    const syncBox = inSync || (!tDays.length && !evDays.length) ? '' :
+      '<div style="margin-top:10px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;padding:10px 12px;font-size:13px;color:#7a4a1c;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap">' +
+        '<span><b>Dates don’t match.</b> Task Dates: ' + tDays.length + ' · Events: ' + evDays.length + '</span>' +
+        (tDays.length ? '<button type="button" class="f-clear" data-sync="task|' + t.id + '">Use the Task Dates</button>' : '') +
+        (evDays.length ? '<button type="button" class="f-clear" data-sync="events|' + t.id + '">Keep the events</button>' : '') +
+      '</div>';
     return '<div class="card"><div style="min-width:0">' +
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="pill" style="background:' + p[1] + ';color:' + p[2] + '">' + p[0] + '</span>' +
         (cal ? '<span class="pill" style="background:' + cal.tint + ';color:' + cal.color + '">' + esc(cal.name) + '</span>' : '') +
@@ -311,6 +323,7 @@ function render() {
       '</div>' : '') +
       '<div style="font-size:13px;color:#64748B;margin-top:8px">' + esc(summary) +
         (days.length ? ' · <a href="#" data-toggle="' + t.id + '">' + (open ? 'Hide days' : 'Show days') + '</a>' : '') + '</div>' +
+      syncBox +
       (open && days.length ? '<div class="days">' + rows + '</div>' : '') +
       '</div><div style="display:flex;flex-direction:column;gap:8px">' +
       '<button class="btn" data-schedule="' + t.id + '">' + (days.length ? 'Edit days' : 'Choose days') + '</button>' +
@@ -320,15 +333,25 @@ function render() {
   list.querySelectorAll('[data-toggle]').forEach(a => a.onclick = e => { e.preventDefault(); const id = a.dataset.toggle; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); });
   list.querySelectorAll('[data-schedule]').forEach(b => b.onclick = () => openSchedule(state.tasks.find(t => t.id === b.dataset.schedule)));
   list.querySelectorAll('[data-details]').forEach(b => b.onclick = () => openDetails(state.tasks.find(t => t.id === b.dataset.details)));
+  // Remove one day: opens Edit days without it, the admin confirms with Save.
+  list.querySelectorAll('[data-rmday]').forEach(b => b.onclick = () => {
+    const [id, day] = b.dataset.rmday.split('|'), t = state.tasks.find(x => x.id === id);
+    openSchedule(t, activeDays(t).map(e => e.date).filter(d => d && d !== day));
+  });
+  list.querySelectorAll('[data-sync]').forEach(b => b.onclick = () => {
+    const [how, id] = b.dataset.sync.split('|'), t = state.tasks.find(x => x.id === id);
+    openSchedule(t, how === 'task' ? (t.taskDates || []) : null);
+  });
 }
 
 // ---------- Choose days pop-up ----------
-function openSchedule(task) {
+// initial: the days to start with (a list), or null for the task's current event days.
+function openSchedule(task, initial) {
   const days = activeDays(task), first = days[0] || {};
   const today = todayISO();
   state.modal = {
     task, mode: 'weekly', busy: false, err: '',
-    dates: new Set(days.map(e => e.date).filter(Boolean)),
+    dates: new Set(initial || days.map(e => e.date).filter(Boolean)),
     had: new Set(days.map(e => e.date).filter(Boolean)),
     from: today, until: '', weekdays: new Set(),
     pick: '',
@@ -357,7 +380,7 @@ function renderModal() {
   const timesOk = m.start && m.end && m.end > m.start;
   const canSave = !m.busy && timesOk && (sorted.length || removed.length) && /^\d*$/.test(m.limit);
   const WD = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
-  const plan = [nNew ? nNew + ' new event' + (nNew === 1 ? '' : 's') : '', nKeep ? nKeep + ' updated' : '', removed.length ? removed.length + ' set to Inactive' : ''].filter(Boolean).join(' · ');
+  const plan = [nNew ? nNew + ' new event' + (nNew === 1 ? '' : 's') : '', nKeep ? nKeep + ' updated' : '', removed.length ? removed.length + ' removed' : ''].filter(Boolean).join(' · ');
   const cals = window.SPLAT_CALENDARS || [];
 
   const mount = document.getElementById('modal-mount');
@@ -381,7 +404,7 @@ function renderModal() {
           '<button class="btn-ghost" id="s-add-pick"' + (m.pick ? '' : ' disabled style="opacity:0.5"') + '>Add day</button></div>') +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
         (sorted.length ? sorted.map(d => '<span class="chip' + (m.had.has(d) ? '' : ' new') + '">' + esc(fmtDay(d)) + '<button aria-label="Remove ' + esc(fmtDay(d)) + '" data-rm="' + d + '">×</button></span>').join('') : '<span style="font-size:13px;color:#64748B">No days yet.</span>') +
-        removed.map(d => '<span class="chip off" title="This event will be set to Inactive">' + esc(fmtDay(d)) + '<button aria-label="Bring back ' + esc(fmtDay(d)) + '" data-back="' + d + '" style="text-decoration:none">↺</button></span>').join('') +
+        removed.map(d => '<span class="chip off" title="This event will be deleted. If people signed up or staff are assigned, it is set to Inactive and unlinked from the task instead.">' + esc(fmtDay(d)) + '<button aria-label="Bring back ' + esc(fmtDay(d)) + '" data-back="' + d + '" style="text-decoration:none">↺</button></span>').join('') +
       '</div>' +
       (sorted.length ? '<div><button class="btn-ghost" id="s-clear" style="font-size:12px;padding:6px 10px">Clear all</button></div>' : '') +
     '</div>' +
@@ -594,7 +617,7 @@ async function save() {
     });
     closeModal();
     toast([r.created ? r.created + ' event' + (r.created === 1 ? '' : 's') + ' created' : '', r.updated ? r.updated + ' updated' : '',
-      r.deactivated ? r.deactivated + ' set to Inactive' : ''].filter(Boolean).join(', ') || 'Saved' +
+      r.deleted ? r.deleted + ' deleted' : '', r.deactivated ? r.deactivated + ' set to Inactive (had sign-ups or staff)' : ''].filter(Boolean).join(', ') || 'Saved' +
       '') ;
     if (typeof r.taskDates === 'string') setTimeout(() => toast('Events saved, but the Task\'s Dates were not linked: ' + r.taskDates), 3800);
     load();
