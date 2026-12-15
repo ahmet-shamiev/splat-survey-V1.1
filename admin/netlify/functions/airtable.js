@@ -998,6 +998,144 @@ async function scheduleTask(p) {
   }
 }
 
+// ---- Bookings page: read and edit a booking, field by field, from the table's own schema ----
+// The Bookings table is the one Events."Booking" links to (or AIRTABLE_BOOKINGS_TABLE).
+// Fields Airtable computes (formulas, lookups, buttons, attachments…) are shown but never written.
+const READ_ONLY_TYPES = new Set(['formula', 'rollup', 'multipleLookupValues', 'count', 'createdTime', 'lastModifiedTime',
+  'autoNumber', 'button', 'createdBy', 'lastModifiedBy', 'aiText', 'externalSyncSource', 'multipleAttachments',
+  'multipleCollaborators', 'singleCollaborator', 'barcode', 'duration', 'rating', 'dateTime']);
+async function bookingsTable() {
+  const meta = await baseMeta();
+  let t = process.env.AIRTABLE_BOOKINGS_TABLE && findTable(meta, process.env.AIRTABLE_BOOKINGS_TABLE);
+  if (!t) {
+    const ev = findTable(meta, T_EVENTS);
+    const link = ev && ev.fields.find(x => x.name === EVENT_BOOKING_LINK);
+    t = link && link.options && findTable(meta, link.options.linkedTableId);
+  }
+  if (!t) t = findTable(meta, 'Bookings');
+  if (!t) throw Object.assign(new Error('Bookings table not found. Set AIRTABLE_BOOKINGS_TABLE in Netlify.'), { status: 500 });
+  return { meta, t };
+}
+async function getBookingSchema() {
+  const { meta, t } = await bookingsTable();
+  const tasksT = findTable(meta, T_TASKS), eventsT = findTable(meta, T_EVENTS);
+  return {
+    table: t.name,
+    primary: (t.fields.find(x => x.id === t.primaryFieldId) || {}).name,
+    fields: t.fields.map(fl => {
+      const linked = fl.type === 'multipleRecordLinks' && fl.options ? findTable(meta, fl.options.linkedTableId) : null;
+      return {
+        name: fl.name, type: fl.type, description: fl.description || '',
+        readOnly: READ_ONLY_TYPES.has(fl.type) || fl.id === t.primaryFieldId && fl.type === 'formula',
+        choices: fl.options && fl.options.choices ? fl.options.choices.map(c => c.name) : undefined,
+        linkedTable: linked ? linked.name : undefined,
+        // Links to Tasks / Events are shown in the "Related" part, not edited as fields.
+        related: linked && tasksT && linked.id === tasksT.id ? 'tasks' : linked && eventsT && linked.id === eventsT.id ? 'events' : undefined
+      };
+    })
+  };
+}
+async function listBookings() {
+  const { t } = await bookingsTable();
+  const primary = (t.fields.find(x => x.id === t.primaryFieldId) || {}).name;
+  const recs = await listAll(t.id, 'pageSize=100' + STR + (primary ? '&fields%5B%5D=' + encodeURIComponent(primary) : ''));
+  return { bookings: recs.map(r => ({ id: r.id, name: unquote(r.fields[primary]) || '(no name)', created: r.createdTime }))
+    .sort((a, b) => b.created.localeCompare(a.created)) };
+}
+// Names of linked records, grouped by table: { recId: name }.
+async function linkNames(meta, pairs) {
+  const byTable = {};
+  pairs.forEach(([tableId, id]) => { (byTable[tableId] = byTable[tableId] || new Set()).add(id); });
+  const out = {};
+  for (const [tableId, ids] of Object.entries(byTable)) {
+    const lt = findTable(meta, tableId);
+    const pf = lt && (lt.fields.find(x => x.id === lt.primaryFieldId) || {}).name;
+    const list = [...ids];
+    for (let i = 0; i < list.length; i += 50) {
+      const formula = 'OR(' + list.slice(i, i + 50).map(id => `RECORD_ID()='${id}'`).join(',') + ')';
+      const recs = await listAll(tableId, 'pageSize=100' + STR + (pf ? '&fields%5B%5D=' + encodeURIComponent(pf) : '') + '&filterByFormula=' + encodeURIComponent(formula)).catch(() => []);
+      recs.forEach(r => { out[r.id] = unquote(pf ? r.fields[pf] : r.id) || r.id; });
+    }
+  }
+  return out;
+}
+async function getBooking(id) {
+  if (!/^rec[A-Za-z0-9]{14}$/.test(String(id || ''))) throw Object.assign(new Error('id is required'), { status: 400 });
+  const { meta, t } = await bookingsTable();
+  const [raw, str] = await Promise.all([at(api(t.id) + '/' + id), at(api(t.id) + '/' + id + '?' + STR.slice(1))]);
+  const tasksT = findTable(meta, T_TASKS), eventsT = findTable(meta, T_EVENTS);
+  const values = {}, pairs = [];
+  let taskIds = [], eventIds = [];
+  for (const fl of t.fields) {
+    const v = raw.fields[fl.name];
+    if (fl.type === 'multipleRecordLinks') {
+      const ids = Array.isArray(v) ? v : [];
+      if (tasksT && fl.options.linkedTableId === tasksT.id) taskIds = taskIds.concat(ids);
+      if (eventsT && fl.options.linkedTableId === eventsT.id) eventIds = eventIds.concat(ids);
+      ids.forEach(x => pairs.push([fl.options.linkedTableId, x]));
+      values[fl.name] = ids;
+    } else if (fl.type === 'multipleAttachments') {
+      values[fl.name] = (v || []).map(a => ({ name: a.filename, url: a.url, type: a.type, size: a.size }));
+    } else if (fl.type === 'button') {
+      values[fl.name] = v && v.url ? { label: v.label, url: v.url } : null;
+    } else if (READ_ONLY_TYPES.has(fl.type)) {
+      values[fl.name] = str.fields[fl.name] === undefined ? '' : unquote(str.fields[fl.name]);
+    } else {
+      values[fl.name] = v === undefined ? null : v;
+    }
+  }
+  const names = await linkNames(meta, pairs);
+  // Related tasks and events (also found through their own link to this booking).
+  const shape = await taskShape();
+  if (tasksT && !taskIds.length) {
+    const all = await listAll(T_TASKS, 'pageSize=100&fields%5B%5D=' + encodeURIComponent(shape.booking)).catch(() => []);
+    taskIds = all.filter(r => [].concat(r.fields[shape.booking] || []).includes(id)).map(r => r.id);
+  }
+  const tasks = taskIds.length ? (await linkNames(meta, taskIds.map(x => [tasksT.id, x]))) : {};
+  if (eventsT && !eventIds.length) {
+    const all = await listAll(T_EVENTS, 'pageSize=100&fields%5B%5D=' + encodeURIComponent(EVENT_BOOKING_LINK)).catch(() => []);
+    eventIds = all.filter(r => [].concat(r.fields[EVENT_BOOKING_LINK] || []).includes(id)).map(r => r.id);
+  }
+  const events = (await eventsByIds([...new Set(eventIds)])).map(e => ({ ...e, name: '' }));
+  const evNames = eventIds.length && eventsT ? await linkNames(meta, eventIds.map(x => [eventsT.id, x])) : {};
+  events.forEach(e => { e.name = evNames[e.id] || ''; });
+  events.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  return { id, created: raw.createdTime, values, names,
+    tasks: Object.entries(tasks).map(([tid, name]) => ({ id: tid, name })), events };
+}
+// Options for one link field (for the "+ Add" picker): [{ id, name }], A to Z.
+async function getLinkOptions(fieldName, q) {
+  const { meta, t } = await bookingsTable();
+  const fl = t.fields.find(x => x.name === fieldName);
+  if (!fl || fl.type !== 'multipleRecordLinks') throw Object.assign(new Error('Not a link field'), { status: 400 });
+  const lt = findTable(meta, fl.options.linkedTableId);
+  const pf = (lt.fields.find(x => x.id === lt.primaryFieldId) || {}).name;
+  let qs = 'pageSize=100' + STR + '&fields%5B%5D=' + encodeURIComponent(pf);
+  if (q) qs += '&filterByFormula=' + encodeURIComponent(`FIND(LOWER("${String(q).replace(/["\\]/g, '')}"), LOWER({${pf}}&""))`);
+  const recs = await listAll(lt.id, qs);
+  return { options: recs.map(r => ({ id: r.id, name: unquote(r.fields[pf]) || r.id })).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300) };
+}
+// Save changed fields. payload: { id, fields: { "Field name": value } }. Only editable fields of this table.
+async function updateBooking(p) {
+  if (!/^rec[A-Za-z0-9]{14}$/.test(String(p.id || ''))) throw Object.assign(new Error('id is required'), { status: 400 });
+  const { t } = await bookingsTable();
+  const fields = {};
+  for (const [name, value] of Object.entries(p.fields || {})) {
+    const fl = t.fields.find(x => x.name === name);
+    if (!fl) throw Object.assign(new Error('Unknown field "' + name + '"'), { status: 400 });
+    if (READ_ONLY_TYPES.has(fl.type)) throw Object.assign(new Error('"' + name + '" is calculated by Airtable and can’t be edited'), { status: 400 });
+    fields[name] = value === '' && !['singleLineText', 'multilineText', 'richText', 'email', 'url', 'phoneNumber'].includes(fl.type) ? null : value;
+  }
+  if (!Object.keys(fields).length) throw Object.assign(new Error('Nothing to save'), { status: 400 });
+  try {
+    await at(api(t.id) + '/' + p.id, { method: 'PATCH', body: JSON.stringify({ fields, typecast: true }) });
+  } catch (e) {
+    if (e.status === 422) throw Object.assign(new Error('Airtable refused the change: ' + e.message), { status: 422 });
+    throw e;
+  }
+  return getBooking(p.id);
+}
+
 // ---- Sign-in check: answers 401 unless the request has a valid session cookie (set by auth.js) ----
 const requireSession = (() => {
   const crypto = require('crypto');
@@ -1056,6 +1194,18 @@ exports.handler = async (event) => {
       return { statusCode: 200, headers, body: JSON.stringify({ staff: await createStaffMember(JSON.parse(event.body || '{}')) }) };
     if (event.httpMethod === 'GET' && resource === 'tasks')
       return { statusCode: 200, headers, body: JSON.stringify(await getTasks()) };
+    if (event.httpMethod === 'GET' && resource === 'booking-schema')
+      return { statusCode: 200, headers, body: JSON.stringify(await getBookingSchema()) };
+    if (event.httpMethod === 'GET' && resource === 'bookings')
+      return { statusCode: 200, headers, body: JSON.stringify(await listBookings()) };
+    if (event.httpMethod === 'GET' && resource === 'booking')
+      return { statusCode: 200, headers, body: JSON.stringify(await getBooking((event.queryStringParameters || {}).id)) };
+    if (event.httpMethod === 'GET' && resource === 'link-options') {
+      const qp = event.queryStringParameters || {};
+      return { statusCode: 200, headers, body: JSON.stringify(await getLinkOptions(qp.field, qp.q)) };
+    }
+    if (event.httpMethod === 'PATCH' && resource === 'booking')
+      return { statusCode: 200, headers, body: JSON.stringify(await updateBooking(JSON.parse(event.body || '{}'))) };
     if (event.httpMethod === 'GET' && resource === 'task')
       return { statusCode: 200, headers, body: JSON.stringify(await getTask((event.queryStringParameters || {}).id)) };
     if (event.httpMethod === 'PATCH' && resource === 'task')
