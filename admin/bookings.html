@@ -152,6 +152,7 @@
     <div style="display:flex;gap:10px"><a class="btn-ghost" href="https://airtable.com/appJQfkR5k7lLG0hY/pagAYgaJ2uqxc44RW/form" target="_blank" rel="noopener" style="text-decoration:none">New booking ↗</a><button id="refresh" class="btn-ghost">Refresh</button></div>
   </div>
   <div id="notice"></div>
+  <div id="filter" class="fbar" role="group" aria-label="Filter bookings by created date"></div>
   <div class="bk-layout">
     <div class="bk-list">
       <div class="bk-search"><input id="search" class="inp" type="search" placeholder="Search bookings…" aria-label="Search bookings"></div>
@@ -165,7 +166,98 @@
 <script>
 const API = '/.netlify/functions/airtable';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const state = { schema: null, list: [], query: '', id: new URLSearchParams(location.search).get('id') || '', rec: null, vals: {}, busy: false, loading: false, error: '', preview: false, linkOpts: {}, picking: '', showOther: false };
+const todayISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+// ---------- Created date filter (works like Airtable's date filter) ----------
+// Saved in this browser (localStorage), so it stays after reload and after signing out.
+// (A function declaration, so it also works when `state` is created above, before this code runs.)
+function filterKey() { return 'splat.bookings.createdFilter.v1'; }
+const F_OPS = [['', 'Any time'], ['is', 'is'], ['within', 'is within'], ['before', 'is before'], ['after', 'is after'],
+  ['onbefore', 'is on or before'], ['onafter', 'is on or after'], ['not', 'is not'], ['empty', 'is empty'], ['notempty', 'is not empty']];
+const F_DATES = [['exact', 'exact date'], ['today', 'today'], ['tomorrow', 'tomorrow'], ['yesterday', 'yesterday'],
+  ['weekago', 'one week ago'], ['weekfrom', 'one week from now'], ['monthago', 'one month ago'], ['monthfrom', 'one month from now'],
+  ['daysago', 'number of days ago'], ['daysfrom', 'number of days from now']];
+const F_WITHIN = [['pastweek', 'past week'], ['pastmonth', 'past month'], ['pastyear', 'past year'], ['nextweek', 'next week'],
+  ['nextmonth', 'next month'], ['nextyear', 'next year'], ['pastdays', 'the past number of days'], ['nextdays', 'the next number of days'],
+  ['thismonth', 'this calendar month'], ['thisyear', 'this calendar year']];
+function loadFilter() {
+  try { const f = JSON.parse(localStorage.getItem(filterKey()) || 'null'); if (f && typeof f === 'object') return f; } catch (_) {}
+  return { op: '', opt: 'exact', within: 'pastweek', date: '', num: '' };
+}
+function saveFilter() { try { localStorage.setItem(filterKey(), JSON.stringify(state.filter)); } catch (_) {} }
+const nyDay = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(d);
+const shiftDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const shiftMonths = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, last)); return d.toISOString().slice(0, 10); };
+// The day a date option points at, or '' when it still needs a value.
+function filterTarget(f) {
+  const t = todayISO(), n = parseInt(f.num, 10);
+  switch (f.opt) {
+    case 'exact': return /^\d{4}-\d{2}-\d{2}$/.test(f.date || '') ? f.date : '';
+    case 'today': return t; case 'tomorrow': return shiftDays(t, 1); case 'yesterday': return shiftDays(t, -1);
+    case 'weekago': return shiftDays(t, -7); case 'weekfrom': return shiftDays(t, 7);
+    case 'monthago': return shiftMonths(t, -1); case 'monthfrom': return shiftMonths(t, 1);
+    case 'daysago': return n >= 0 ? shiftDays(t, -n) : ''; case 'daysfrom': return n >= 0 ? shiftDays(t, n) : '';
+  }
+  return '';
+}
+// [from, to] for "is within", both days included; null when it still needs a number.
+function withinRange(f) {
+  const t = todayISO(), n = parseInt(f.num, 10);
+  switch (f.within) {
+    case 'pastweek': return [shiftDays(t, -7), t]; case 'pastmonth': return [shiftMonths(t, -1), t]; case 'pastyear': return [shiftMonths(t, -12), t];
+    case 'nextweek': return [t, shiftDays(t, 7)]; case 'nextmonth': return [t, shiftMonths(t, 1)]; case 'nextyear': return [t, shiftMonths(t, 12)];
+    case 'pastdays': return n >= 0 ? [shiftDays(t, -n), t] : null; case 'nextdays': return n >= 0 ? [t, shiftDays(t, n)] : null;
+    case 'thismonth': return [t.slice(0, 8) + '01', shiftDays(shiftMonths(t.slice(0, 8) + '01', 1), -1)];
+    case 'thisyear': return [t.slice(0, 4) + '-01-01', t.slice(0, 4) + '-12-31'];
+  }
+  return null;
+}
+// null = the filter is off or not finished yet (then every task shows).
+function filterTest() {
+  const f = state.filter;
+  if (!f.op) return null;
+  if (f.op === 'empty') return d => !d;
+  if (f.op === 'notempty') return d => !!d;
+  if (f.op === 'within') { const r = withinRange(f); return r ? d => !!d && d >= r[0] && d <= r[1] : null; }
+  const x = filterTarget(f); if (!x) return null;
+  return { is: d => d === x, not: d => d !== x, before: d => !!d && d < x, after: d => !!d && d > x,
+    onbefore: d => !!d && d <= x, onafter: d => !!d && d >= x }[f.op] || null;
+}
+const createdDay = t => {
+  const v = t.createdDate || t.created;
+  if (!v) return '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : nyDay(new Date(v));
+};
+function filteredList() { const test = filterTest(); return test ? state.list.filter(t => test(createdDay(t))) : state.list; }
+
+function renderFilter() {
+  const box = document.getElementById('filter'), f = state.filter;
+  const sel = (id, list, value) => '<select class="inp" id="' + id + '">' + list.map(([v, l]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
+  const needsDate = f.op && !['empty', 'notempty', 'within'].includes(f.op);
+  const needsNum = (needsDate && ['daysago', 'daysfrom'].includes(f.opt)) || (f.op === 'within' && ['pastdays', 'nextdays'].includes(f.within));
+  const test = filterTest(), shownN = filteredList().length;
+  box.innerHTML =
+    '<span class="f-lbl"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg>Created date</span>' +
+    sel('f-op', F_OPS, f.op) +
+    (f.op === 'within' ? sel('f-within', F_WITHIN, f.within) : '') +
+    (needsDate ? sel('f-opt', F_DATES, f.opt) : '') +
+    (needsDate && f.opt === 'exact' ? '<input class="inp" type="date" id="f-date" aria-label="Date" value="' + esc(f.date || '') + '">' : '') +
+    (needsNum ? '<input class="inp" id="f-num" inputmode="numeric" aria-label="Number of days" placeholder="days" style="width:80px" value="' + esc(f.num || '') + '">' : '') +
+    '<span style="font-size:12px;color:#64748B">New York time</span>' +
+    (f.op ? '<button type="button" class="f-clear" id="f-clear">Clear filter</button>' : '') +
+    '<span class="f-note">' + (!f.op ? 'Showing all ' + state.list.length + ' bookings' : test ? shownN + ' of ' + state.list.length + ' bookings match' : 'Finish the filter to apply it') + '</span>';
+  const upd = (k, v) => { state.filter[k] = v; saveFilter(); renderList(); };
+  const $f = id => document.getElementById(id);
+  $f('f-op').onchange = e => upd('op', e.target.value);
+  if ($f('f-within')) $f('f-within').onchange = e => upd('within', e.target.value);
+  if ($f('f-opt')) $f('f-opt').onchange = e => upd('opt', e.target.value);
+  if ($f('f-date')) $f('f-date').onchange = e => upd('date', e.target.value);
+  if ($f('f-num')) $f('f-num').onchange = e => upd('num', e.target.value.replace(/[^\d]/g, ''));
+  if ($f('f-clear')) $f('f-clear').onclick = () => { state.filter = { op: '', opt: 'exact', within: 'pastweek', date: '', num: '' }; saveFilter(); renderList(); };
+}
+
+
+const state = { filter: loadFilter(), schema: null, list: [], query: '', id: new URLSearchParams(location.search).get('id') || '', rec: null, vals: {}, busy: false, loading: false, error: '', preview: false, linkOpts: {}, picking: '', showOther: false };
 function toast(msg) { const m = document.getElementById('toast-mount'); m.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(toast.t); toast.t = setTimeout(() => { m.innerHTML = ''; }, 3600); }
 async function getJSON(url, init) {
   const res = await fetch(url, init); const raw = await res.text(); let data = {};
@@ -228,8 +320,9 @@ function renderList() {
   const box = document.getElementById('items'), note = document.getElementById('notice');
   note.innerHTML = state.preview ? '<div style="background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:6px;padding:10px 14px;font-size:13px;margin-bottom:12px">Preview data. Live bookings load on the deployed Netlify site.</div>'
     : state.error && !state.schema ? '<div style="background:#fff;border:1px solid #f0d6d6;border-radius:8px;padding:14px 18px;color:#a05252;font-size:14px;margin-bottom:12px">' + esc(state.error) + '</div>' : '';
+  renderFilter();
   const q = state.query.trim().toLowerCase();
-  const shown = state.list.filter(b => !q || b.name.toLowerCase().includes(q));
+  const shown = filteredList().filter(b => !q || b.name.toLowerCase().includes(q));
   box.innerHTML = shown.length ? shown.map(b => '<button type="button" class="bk-item' + (b.id === state.id ? ' on' : '') + '" data-id="' + b.id + '"' + (b.id === state.id ? ' aria-current="true"' : '') + '>' + esc(b.name) + '<small>Created ' + esc(fmtCreated(b.created)) + '</small></button>').join('')
     : '<div style="padding:20px;color:#64748B;font-size:13px">No bookings found.</div>';
   box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { if (!confirmLeave()) return; openBooking(b.dataset.id); });
