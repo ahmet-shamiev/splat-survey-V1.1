@@ -1127,12 +1127,17 @@ async function updateBooking(p) {
     fields[name] = value === '' && !['singleLineText', 'multilineText', 'richText', 'email', 'url', 'phoneNumber'].includes(fl.type) ? null : value;
   }
   if (!Object.keys(fields).length) throw Object.assign(new Error('Nothing to save'), { status: 400 });
+  // "pulse": checkboxes that start an Airtable automation (Confirm Service Change, Regenerate…).
+  // They are unticked first, so ticking them always counts as a new change, even if they were stuck on.
+  const pulse = [].concat(p.pulse || []).filter(n => fields[n] === true && (t.fields.find(x => x.name === n) || {}).type === 'checkbox');
   try {
+    if (pulse.length) await at(api(t.id) + '/' + p.id, { method: 'PATCH', body: JSON.stringify({ fields: Object.fromEntries(pulse.map(n => [n, false])) }) });
     await at(api(t.id) + '/' + p.id, { method: 'PATCH', body: JSON.stringify({ fields, typecast: true }) });
   } catch (e) {
     if (e.status === 422) throw Object.assign(new Error('Airtable refused the change: ' + e.message), { status: 422 });
     throw e;
   }
+  if (p.quick) return { ok: true };
   return getBooking(p.id);
 }
 
