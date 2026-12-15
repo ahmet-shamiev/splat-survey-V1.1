@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splat Lab Admin · Bookings</title>
+<script src="auth-guard.js"></script>
+<script src="calendars.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #F8FAFC; font-family: 'Nunito', sans-serif; color: #0F172A; }
+  a { color: #0B7A75; } a:hover { color: #08605C; }
+  input, select, button, textarea { font-family: 'Nunito', sans-serif; }
+  :focus-visible { outline: 2px solid #0B7A75; outline-offset: 2px; }
+  .topbar { background:#0B7A75; padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; position:sticky; top:0; z-index:40; }
+  .navlink { font-size:13px; font-weight:600; color:rgba(255,255,255,0.8); text-decoration:none; padding:7px 12px; border-radius:8px; }
+  .navlink:hover { color:#fff; background:rgba(255,255,255,0.12); }
+  .navlink.on { color:#fff; background:rgba(255,255,255,0.2); }
+  .wrap { max-width:1180px; margin:0 auto; padding:28px 24px 96px; }
+  .btn { white-space:nowrap; cursor:pointer; border:none; background:#0B7A75; color:#fff; font-size:13px; font-weight:600; padding:10px 16px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+  .btn:hover { background:#08605C; }
+  .btn[disabled] { opacity:0.45; cursor:default; }
+  .btn-ghost { white-space:nowrap; cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; font-size:13px; font-weight:600; padding:9px 14px; border-radius:6px; }
+  .btn-ghost:hover { border-color:#CBD5E1; }
+  .inp { padding:10px 12px; font-size:14px; border:1px solid #E2E8F0; border-radius:6px; background:#fff; color:#0F172A; outline:none; width:100%; }
+  .inp:focus { border-color:#0B7A75; }
+  .lbl { font-size:11px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:#64748B; }
+  .tab { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; font-size:13px; font-weight:600; padding:7px 13px; border-radius:4px; }
+  .tab.on { border-color:#0B7A75; background:#E9FDFC; color:#08605C; }
+  .card { background:#fff; border:1px solid #E2E8F0; border-radius:8px; padding:18px 20px; display:grid; grid-template-columns:minmax(0,1fr) 170px; gap:18px; align-items:start; }
+  .pill { display:inline-block; font-size:12px; font-weight:600; padding:3px 10px; border-radius:4px; }
+  .days { margin-top:12px; border:1px solid #F1F5F9; border-radius:6px; overflow:hidden; }
+  .day { display:grid; grid-template-columns:140px 180px minmax(0,1fr) auto; gap:12px; padding:9px 12px; font-size:13px; border-top:1px solid #F1F5F9; align-items:center; }
+  .day:first-child { border-top:none; }
+  .backdrop { position:fixed; inset:0; background:rgba(16,38,42,0.45); display:flex; align-items:center; justify-content:center; padding:24px; z-index:60; }
+  .modal { background:#fff; border-radius:8px; width:100%; max-width:760px; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(9,40,46,0.28); }
+  .sec { border:1px solid #E2E8F0; border-radius:8px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .seg { display:inline-flex; border:1px solid #E2E8F0; border-radius:6px; overflow:hidden; }
+  .seg button { cursor:pointer; border:none; background:#fff; color:#475569; font-size:13px; font-weight:600; padding:8px 14px; }
+  .seg button.on { background:#E9FDFC; color:#08605C; }
+  .seg button + button { border-left:1.5px solid #E2E8F0; }
+  .wd { display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:6px 10px; border:1px solid #E2E8F0; border-radius:4px; cursor:pointer; }
+  .wd:has(input:checked) { border-color:#0B7A75; background:#E9FDFC; color:#08605C; font-weight:600; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:5px 6px 5px 11px; border-radius:4px; background:#E9FDFC; color:#08605C; }
+  .chip.new { background:#e7f6ec; color:#1f6b3a; }
+  .chip button { cursor:pointer; border:none; background:rgba(0,0,0,0.06); color:inherit; width:20px; height:20px; border-radius:50%; font-size:13px; line-height:1; }
+  .chip.off { background:#f7eded; color:#a05252; text-decoration:line-through; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; }
+  .md { font-size:14px; line-height:1.55; color:#0F172A; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:12px 14px; max-height:340px; overflow:auto; }
+  .md p { margin:0 0 10px; } .md p:last-child { margin-bottom:0; }
+  .md h4 { margin:12px 0 6px; font-size:14px; font-weight:700; } .md h4.md-h1 { font-size:16px; } .md h4:first-child { margin-top:0; }
+  .md ul, .md ol { margin:0 0 10px; padding-left:20px; } .md li { margin:2px 0; }
+  .md code { font-family:'JetBrains Mono',monospace; font-size:12.5px; background:#F1F5F9; padding:1px 4px; border-radius:4px; }
+  .md hr { border:none; border-top:1px solid #E2E8F0; margin:12px 0; }
+  .fbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #E2E8F0; border-radius:8px; padding:10px 12px; margin-bottom:14px; }
+  .fbar .inp { width:auto; padding:7px 10px; font-size:13px; }
+  .fbar .f-lbl { font-size:13px; font-weight:700; color:#0F172A; display:inline-flex; align-items:center; gap:6px; }
+  .fbar .f-note { font-size:12px; color:#64748B; margin-left:auto; }
+  .f-clear { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; border-radius:6px; font-size:12px; font-weight:600; padding:6px 10px; }
+  .f-clear:hover { background:#F1F5F9; }
+  .bk-layout { display:grid; grid-template-columns:300px minmax(0,1fr); gap:20px; align-items:start; }
+  .bk-list { background:#fff; border:1px solid #E2E8F0; border-radius:8px; overflow:hidden; position:sticky; top:16px; max-height:calc(100vh - 32px); display:flex; flex-direction:column; }
+  .bk-list .bk-search { padding:10px; border-bottom:1px solid #E2E8F0; }
+  .bk-items { overflow:auto; }
+  .bk-item { display:block; width:100%; text-align:left; cursor:pointer; border:none; border-bottom:1px solid #F1F5F9; background:#fff; padding:10px 14px; font-size:13px; font-weight:600; color:#0F172A; line-height:1.35; }
+  .bk-item small { display:block; font-weight:500; color:#64748B; font-size:11.5px; margin-top:2px; font-family:'JetBrains Mono',monospace; }
+  .bk-item:hover { background:#F8FAFC; }
+  .bk-item.on { background:#C9F7F3; box-shadow:inset 3px 0 0 #0B7A75; }
+  .bk-sec { background:#fff; border:1px solid #E2E8F0; border-radius:8px; margin-bottom:14px; }
+  .bk-sec > h2 { margin:0; padding:14px 18px; font-size:16px; border-bottom:1px solid #F1F5F9; display:flex; align-items:center; gap:10px; }
+  .bk-sec > h2 .count { font-family:'JetBrains Mono',monospace; font-size:12px; color:#64748B; font-weight:500; }
+  .bk-body { padding:6px 18px 14px; }
+  .bk-row { display:grid; grid-template-columns:220px minmax(0,1fr); gap:14px; padding:10px 0; border-bottom:1px solid #F8FAFC; align-items:start; }
+  .bk-row:last-child { border-bottom:none; }
+  .bk-row > label, .bk-row > .bk-name { font-size:13px; font-weight:600; color:#334155; padding-top:9px; line-height:1.35; }
+  .bk-row .ro { font-size:13.5px; color:#0F172A; padding:9px 0; white-space:pre-wrap; word-break:break-word; }
+  .bk-row .ro.empty { color:#94A3B8; }
+  .bk-row.changed > label, .bk-row.changed > .bk-name { color:#0B7A75; }
+  .bk-row.changed .inp { border-color:#0B7A75 !important; background:#F0FDFC; }
+  .lock { font-size:11px; color:#94A3B8; font-weight:600; margin-left:6px; }
+  .slot { border:1px solid #E2E8F0; border-radius:8px; padding:4px 14px; margin:10px 0; }
+  .slot-h { font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#64748B; padding:10px 0 2px; display:flex; justify-content:space-between; align-items:center; }
+  .lchips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:4px 0; }
+  .lchip { display:inline-flex; align-items:center; gap:6px; background:#F1F5F9; color:#0F172A; border-radius:4px; padding:4px 6px 4px 10px; font-size:13px; font-weight:600; }
+  .lchip button { cursor:pointer; border:none; background:rgba(0,0,0,0.06); width:20px; height:20px; border-radius:4px; font-size:13px; line-height:1; }
+  .mchips { display:flex; flex-wrap:wrap; gap:6px; padding:4px 0; }
+  .mchip { cursor:pointer; border:1px solid #E2E8F0; background:#fff; color:#475569; border-radius:4px; padding:5px 10px; font-size:13px; font-weight:600; }
+  .mchip.on { border-color:#0B7A75; background:#E9FDFC; color:#08605C; }
+  .savebar { position:sticky; bottom:12px; z-index:30; background:#0F172A; color:#fff; border-radius:8px; padding:10px 14px; display:flex; align-items:center; gap:12px; box-shadow:0 10px 30px rgba(15,23,42,0.25); margin-top:8px; }
+  .savebar .btn-ghost { background:transparent !important; color:#fff !important; border-color:rgba(255,255,255,0.3) !important; }
+  .rel-row { display:grid; grid-template-columns:150px 150px minmax(0,1fr) auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid #F1F5F9; font-size:13px; }
+  .rel-row:last-child { border-bottom:none; }
+  @media (max-width: 980px) { .bk-layout { grid-template-columns:minmax(0,1fr); } .bk-list { position:static; max-height:320px; } }
+  @media (max-width: 720px) { .bk-row { grid-template-columns:minmax(0,1fr); gap:4px; } .bk-row > label, .bk-row > .bk-name { padding-top:0; } .rel-row { grid-template-columns:1fr 1fr; } }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:80; background:#0F172A; color:#fff; padding:14px 20px; border-radius:8px; font-size:14px; box-shadow:0 12px 30px rgba(9,40,46,0.3); max-width:90vw; }
+  @media (max-width: 720px) {
+    .topbar { padding:12px 16px; }
+    .wrap { padding:20px 16px 80px; }
+    .card { grid-template-columns:1fr; }
+    .day { grid-template-columns:1fr 1fr; }
+    .backdrop { padding:0; align-items:flex-end; }
+    .modal { max-height:96vh; border-radius:8px 14px 0 0; }
+  }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<aside class="side" aria-label="Main">
+  <a class="side-brand" href="index.html"><img src="splat-mark.png" alt=""><b>Splat Lab</b><span>ADMIN</span></a>
+  <a class="side-cta" href="https://airtable.com/appJQfkR5k7lLG0hY/pagAYgaJ2uqxc44RW/form" target="_blank" rel="noopener" title="Opens the Airtable booking form in a new tab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Booking Form<span class="ext"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></span></a>
+  <nav>
+    <div class="side-lbl">Workspace</div>
+    <a href="tasks.html" data-nav="tasks.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>Tasks</a>
+    <a href="bookings.html" data-nav="bookings.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg>Bookings</a>
+    <a href="index.html" data-nav="index.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Events Calendar</a>
+    <a class="sub" href="index.html?cal=special-events" data-nav="cal-special-events"><span class="sw" style="background:#2563EB"></span>Special Events</a>
+    <a class="sub" href="index.html?cal=after-school" data-nav="cal-after-school"><span class="sw" style="background:#C2410C"></span>After School</a>
+    <a class="sub" href="index.html?cal=sdw" data-nav="cal-sdw"><span class="sw" style="background:#15803D"></span>SDW</a>
+    <a class="sub" href="index.html?cal=ops" data-nav="cal-ops"><span class="sw" style="background:#475569"></span>OPS</a>
+    <div class="side-lbl">Team</div>
+    <a href="staff.html" data-nav="staff.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Staff Members</a>
+  </nav>
+  <div class="side-user"><span class="dot"></span><span data-user>Signed in</span><button type="button" data-signout hidden>Sign out</button></div>
+</aside>
+<script>(function () {
+  var q = new URLSearchParams(location.search).get('cal');
+  // Netlify serves pages with or without ".html" (/tasks and /tasks.html), so compare names without it.
+  var bare = function (s) { return (s || '').replace(/\.html$/, '') || 'index'; };
+  var page = bare(location.pathname.split('/').filter(Boolean).pop());
+  var key = q ? 'cal-' + q : page;
+  document.querySelectorAll('.side [data-nav]').forEach(function (a) {
+    var nav = a.getAttribute('data-nav');
+    var on = (nav.indexOf('cal-') === 0 ? nav : bare(nav)) === key;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page');
+    a.classList.toggle('parent', !!q && bare(nav) === 'index');
+  });
+  document.body.classList.add('has-side');
+})();</script>
+
+
+<div class="wrap" style="max-width:1280px">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px">
+    <div>
+      <h1 style="margin:0;font-family:'Fredoka',sans-serif;font-size:24px;font-weight:600">Bookings</h1>
+      <div style="font-size:13px;color:#64748B;margin-top:4px">What schools booked through the form. Edit it here; changes save to Airtable.</div>
+    </div>
+    <div style="display:flex;gap:10px"><a class="btn-ghost" href="https://airtable.com/appJQfkR5k7lLG0hY/pagAYgaJ2uqxc44RW/form" target="_blank" rel="noopener" style="text-decoration:none">New booking ↗</a><button id="refresh" class="btn-ghost">Refresh</button></div>
+  </div>
+  <div id="notice"></div>
+  <div class="bk-layout">
+    <div class="bk-list">
+      <div class="bk-search"><input id="search" class="inp" type="search" placeholder="Search bookings…" aria-label="Search bookings"></div>
+      <div class="bk-items" id="items"><div style="padding:20px;color:#64748B;font-size:13px">Loading…</div></div>
+    </div>
+    <div id="detail"><div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:#64748B;font-size:14px">Choose a booking on the left.</div></div></div>
+  </div>
+</div>
+<div id="toast-mount"></div>
+
+<script>
+const API = '/.netlify/functions/airtable';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const state = { schema: null, list: [], query: '', id: new URLSearchParams(location.search).get('id') || '', rec: null, vals: {}, busy: false, loading: false, error: '', preview: false, linkOpts: {}, picking: '', showOther: false };
+function toast(msg) { const m = document.getElementById('toast-mount'); m.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(toast.t); toast.t = setTimeout(() => { m.innerHTML = ''; }, 3600); }
+async function getJSON(url, init) {
+  const res = await fetch(url, init); const raw = await res.text(); let data = {};
+  try { data = JSON.parse(raw); } catch (_) {}
+  if (res.status === 404) { const e = new Error('Not deployed'); e.notDeployed = true; throw e; }
+  if (!res.ok) throw new Error(data.error || raw.slice(0, 180) || res.status + ' ' + res.statusText);
+  return data;
+}
+const fmtCreated = iso => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) : '';
+const fmtDay = iso => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : 'Date TBD';
+const fmtTime = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h >= 12 ? 'pm' : 'am'); };
+
+// ---------- Which section a field belongs to (by its name) ----------
+const SECTIONS = [
+  ['org', 'Organization'], ['contact', 'Contact'], ['nongen', 'Non-general services'],
+  ['services', 'General services'], ['docs', 'Generated docs'], ['other', 'More fields']
+];
+function sectionOf(name) {
+  if (/contact|e-?mail|principal|coordinator|first name|last name|job title|requester|submitted by/i.test(name)) return 'contact';
+  if (/work order|\bwo\b|\bsow\b|generated doc|\bdoc\b|docs\b|pdf/i.test(name)) return 'docs';
+  if (/non-general|new service/i.test(name)) return 'nongen';
+  if (/service|classroom|week|session|student|kit|supervision|confirm booking/i.test(name)) return 'services';
+  if (/school|organi[sz]ation|address|phone|subway|borough|district|income|dbn|zip|city|neighbou?rhood/i.test(name)) return 'org';
+  return 'other';
+}
+// General services slot: 1 to 6, from "2nd", "3rd"… or "Type of Service 4". Non-general: "(1)", "(2)", "(3)".
+const ORD = { '2nd': 2, '3rd': 3, '4th': 4, '5th': 5, '6th': 6 };
+function slotOf(name, sec) {
+  if (sec === 'nongen') { const m = name.match(/\((\d)\)/); return m ? +m[1] : 0; }
+  let m = name.match(/\b(2nd|3rd|4th|5th|6th)\b/i); if (m) return ORD[m[1].toLowerCase()];
+  m = name.match(/type of service\s*(\d)/i); if (m) return +m[1];
+  return 1;
+}
+const isAddToggle = name => /^add\s+(2nd|3rd|4th|5th|6th)\s+service/i.test(name);
+
+// ---------- Loading ----------
+async function boot() {
+  try {
+    const [schema, list] = await Promise.all([getJSON(API + '?resource=booking-schema'), getJSON(API + '?resource=bookings')]);
+    state.schema = schema; state.list = list.bookings || [];
+  } catch (err) {
+    if (err.notDeployed) { state.preview = true; state.schema = PREVIEW.schema; state.list = PREVIEW.list; }
+    else { state.error = err.message; }
+  }
+  if (!state.id && state.list[0]) state.id = state.list[0].id;
+  renderList(); if (state.id) openBooking(state.id); else renderDetail();
+}
+async function openBooking(id) {
+  state.id = id; state.loading = true; state.picking = '';
+  history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(id));
+  renderList(); renderDetail();
+  try {
+    state.rec = state.preview ? JSON.parse(JSON.stringify(PREVIEW.rec)) : await getJSON(API + '?resource=booking&id=' + encodeURIComponent(id));
+    state.vals = JSON.parse(JSON.stringify(state.rec.values));
+  } catch (err) { state.rec = null; state.error = err.message; }
+  state.loading = false; renderDetail();
+}
+
+function renderList() {
+  const box = document.getElementById('items'), note = document.getElementById('notice');
+  note.innerHTML = state.preview ? '<div style="background:#fff8e6;border:1px solid #f3e2b3;color:#7a5b12;border-radius:6px;padding:10px 14px;font-size:13px;margin-bottom:12px">Preview data. Live bookings load on the deployed Netlify site.</div>'
+    : state.error && !state.schema ? '<div style="background:#fff;border:1px solid #f0d6d6;border-radius:8px;padding:14px 18px;color:#a05252;font-size:14px;margin-bottom:12px">' + esc(state.error) + '</div>' : '';
+  const q = state.query.trim().toLowerCase();
+  const shown = state.list.filter(b => !q || b.name.toLowerCase().includes(q));
+  box.innerHTML = shown.length ? shown.map(b => '<button type="button" class="bk-item' + (b.id === state.id ? ' on' : '') + '" data-id="' + b.id + '"' + (b.id === state.id ? ' aria-current="true"' : '') + '>' + esc(b.name) + '<small>Created ' + esc(fmtCreated(b.created)) + '</small></button>').join('')
+    : '<div style="padding:20px;color:#64748B;font-size:13px">No bookings found.</div>';
+  box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { if (!confirmLeave()) return; openBooking(b.dataset.id); });
+}
+function changedNames() {
+  if (!state.rec) return [];
+  return Object.keys(state.vals).filter(k => JSON.stringify(state.vals[k] ?? null) !== JSON.stringify(state.rec.values[k] ?? null));
+}
+// Unsaved changes: ask with the page's own note, not a browser dialog.
+function confirmLeave() {
+  if (!changedNames().length) return true;
+  toast('Save or discard your changes first.'); return false;
+}
+
+// ---------- One field ----------
+function fieldHTML(fl) {
+  const v = state.vals[fl.name], orig = state.rec.values[fl.name];
+  const changed = JSON.stringify(v ?? null) !== JSON.stringify(orig ?? null);
+  const id = 'f-' + btoa(unescape(encodeURIComponent(fl.name))).replace(/[^A-Za-z0-9]/g, '');
+  const name = esc(fl.name), dn = 'data-f="' + esc(fl.name) + '"';
+  let control = '';
+  if (fl.type === 'multipleAttachments') {
+    control = (v || []).length ? '<div class="lchips">' + v.map(a => '<a class="lchip" style="padding-right:10px;text-decoration:none" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.name) + ' ↗</a>').join('') + '</div>' : '<div class="ro empty">No attachments</div>';
+  } else if (fl.type === 'button') {
+    control = v && v.url ? '<div style="padding:4px 0"><a class="btn-ghost" style="text-decoration:none;display:inline-block" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.label || 'Open') + ' ↗</a></div>' : '<div class="ro empty">No link yet</div>';
+  } else if (fl.readOnly) {
+    const txt = String(v ?? '');
+    control = /^https?:\/\/\S+$/.test(txt) ? '<div class="ro"><a href="' + esc(txt) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '<div class="ro' + (txt ? '' : ' empty') + '">' + esc(txt || '—') + '</div>';
+  } else if (fl.type === 'checkbox') {
+    control = '<div style="padding:8px 0"><input type="checkbox" id="' + id + '" ' + dn + (v ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:#0B7A75"></div>';
+  } else if (fl.type === 'singleSelect') {
+    const ch = (fl.choices || []).slice(); if (v && !ch.includes(v)) ch.unshift(v);
+    control = '<select class="inp" id="' + id + '" ' + dn + '><option value="">—</option>' + ch.map(c => '<option' + (c === v ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>';
+  } else if (fl.type === 'multipleSelects') {
+    const cur = v || [];
+    control = '<div class="mchips" role="group" aria-label="' + name + '">' + (fl.choices || []).map(c => '<button type="button" class="mchip' + (cur.includes(c) ? ' on' : '') + '" aria-pressed="' + cur.includes(c) + '" data-ms="' + esc(fl.name) + '" data-v="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>';
+  } else if (fl.type === 'multipleRecordLinks') {
+    const ids = v || [], open = state.picking === fl.name, opts = state.linkOpts[fl.name];
+    control = '<div class="lchips">' + ids.map(x => '<span class="lchip">' + esc(state.rec.names[x] || (opts || []).find(o => o.id === x)?.name || x) + '<button type="button" aria-label="Remove" data-unlink="' + esc(fl.name) + '|' + x + '">×</button></span>').join('') +
+      (open ? (opts ? '<select class="inp" style="width:auto;min-width:220px" data-link="' + esc(fl.name) + '"><option value="">Choose ' + esc(fl.linkedTable || '') + '…</option>' + opts.filter(o => !ids.includes(o.id)).map(o => '<option value="' + o.id + '">' + esc(o.name) + '</option>').join('') + '</select>' : '<span style="font-size:12px;color:#64748B">Loading…</span>')
+        : '<button type="button" class="f-clear" data-pick="' + esc(fl.name) + '">+ Add</button>') + '</div>';
+  } else if (fl.type === 'multilineText' || fl.type === 'richText') {
+    control = '<textarea class="inp" id="' + id + '" ' + dn + ' rows="3" style="resize:vertical">' + esc(v ?? '') + '</textarea>';
+  } else if (['number', 'currency', 'percent'].includes(fl.type)) {
+    control = '<input class="inp" type="number" step="any" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '" style="max-width:220px">';
+  } else if (fl.type === 'date') {
+    control = '<input class="inp" type="date" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '" style="max-width:220px">';
+  } else {
+    const t = fl.type === 'email' ? 'email' : fl.type === 'url' ? 'url' : fl.type === 'phoneNumber' ? 'tel' : 'text';
+    control = '<input class="inp" type="' + t + '" id="' + id + '" ' + dn + ' value="' + esc(v ?? '') + '">';
+  }
+  const labelFor = ['checkbox', 'singleSelect', 'multilineText', 'richText', 'number', 'currency', 'percent', 'date', 'singleLineText', 'email', 'url', 'phoneNumber'].includes(fl.type) && !fl.readOnly;
+  return '<div class="bk-row' + (changed ? ' changed' : '') + '">' + (labelFor ? '<label for="' + id + '"' : '<div class="bk-name"') + ' title="' + esc(fl.description) + '">' + name +
+    (fl.readOnly && fl.type !== 'button' ? '<span class="lock" title="Calculated by Airtable">auto</span>' : '') + (labelFor ? '</label>' : '</div>') + '<div style="min-width:0">' + control + '</div></div>';
+}
+
+// ---------- The booking ----------
+function hasValue(v) { return !(v === null || v === undefined || v === '' || v === false || (Array.isArray(v) && !v.length)); }
+function renderDetail() {
+  const box = document.getElementById('detail');
+  if (!state.schema) { box.innerHTML = ''; return; }
+  if (state.loading) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:#64748B">Loading booking…</div></div>'; return; }
+  if (!state.rec) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:' + (state.error ? '#a05252' : '#64748B') + '">' + esc(state.error || 'Choose a booking on the left.') + '</div></div>'; return; }
+  const S = state.schema, title = state.rec.values[S.primary] || (state.list.find(b => b.id === state.id) || {}).name || 'Booking';
+  const groups = {}; SECTIONS.forEach(([k]) => groups[k] = []);
+  S.fields.forEach(fl => { if (fl.related || fl.name === S.primary) return; groups[sectionOf(fl.name)].push(fl); });
+  let html = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px"><div><h2 style="margin:0;font-size:21px">' + esc(title) + '</h2><div style="font-size:12px;color:#64748B;margin-top:4px;font-family:\'JetBrains Mono\',monospace">Created ' + esc(fmtCreated(state.rec.created)) + '</div></div></div>';
+  for (const [key, label] of SECTIONS) {
+    const list = groups[key]; if (!list.length) continue;
+    if (key === 'other') {
+      html += '<div class="bk-sec"><h2><button type="button" class="f-clear" id="toggle-other" aria-expanded="' + state.showOther + '">' + (state.showOther ? 'Hide' : 'Show') + '</button>' + label + '<span class="count">' + list.length + '</span></h2>' + (state.showOther ? '<div class="bk-body">' + list.map(fieldHTML).join('') + '</div>' : '') + '</div>';
+      continue;
+    }
+    let inner = '';
+    if (key === 'services' || key === 'nongen') {
+      const bySlot = {}; list.forEach(fl => { const n = slotOf(fl.name, key); (bySlot[n] = bySlot[n] || []).push(fl); });
+      const head = bySlot[0] || []; delete bySlot[0];
+      inner += head.map(fieldHTML).join('');
+      const toggleOn = key !== 'nongen' || head.some(fl => /non-general/i.test(fl.name) && state.vals[fl.name]) || Object.values(bySlot).flat().some(fl => hasValue(state.vals[fl.name]));
+      if (toggleOn) Object.keys(bySlot).map(Number).sort((a, b) => a - b).forEach(n => {
+        const fields = bySlot[n], toggle = fields.find(fl => isAddToggle(fl.name));
+        const used = (toggle && state.vals[toggle.name]) || fields.some(fl => fl !== toggle && !fl.readOnly && hasValue(state.vals[fl.name]));
+        const title = (key === 'nongen' ? 'Non-general service ' : 'Service ') + n;
+        if (n > 1 && !used) { inner += '<div style="padding:6px 0"><button type="button" class="f-clear" ' + (toggle ? 'data-addslot="' + esc(toggle.name) + '"' : 'data-showslot="' + key + n + '"') + '>+ Add ' + title.toLowerCase() + '</button></div>'; if (!state['show_' + key + n]) return; }
+        inner += '<div class="slot"><div class="slot-h">' + title + '</div>' + fields.map(fieldHTML).join('') + '</div>';
+      });
+    } else inner = list.map(fieldHTML).join('');
+    html += '<div class="bk-sec"><h2>' + label + '</h2><div class="bk-body">' + inner + '</div></div>';
+  }
+  // Related tasks and events
+  const R = state.rec;
+  html += '<div class="bk-sec"><h2>Related tasks<span class="count">' + R.tasks.length + '</span></h2><div class="bk-body">' +
+    (R.tasks.length ? R.tasks.map(t => '<div class="rel-row" style="grid-template-columns:minmax(0,1fr) auto"><div style="font-weight:600">' + esc(t.name) + '</div><a href="tasks.html?q=' + encodeURIComponent(t.name) + '" style="font-weight:600;font-size:13px">Open in Tasks →</a></div>').join('') : '<div class="ro empty" style="padding:10px 0">No tasks for this booking.</div>') + '</div></div>';
+  html += '<div class="bk-sec"><h2>Related events<span class="count">' + R.events.length + '</span></h2><div class="bk-body">' +
+    (R.events.length ? R.events.map(e => '<div class="rel-row"><div style="font-weight:600;font-family:\'JetBrains Mono\',monospace;font-size:12.5px">' + esc(fmtDay(e.date)) + '</div><div style="font-family:\'JetBrains Mono\',monospace;font-size:12.5px;color:#475569">' + (e.start ? esc(fmtTime(e.start)) + (e.end ? '–' + esc(fmtTime(e.end)) : '') : '') + '</div>' +
+      '<div style="min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(e.name || 'Event') + '</div><div style="font-size:12px;color:#64748B">' + esc(e.status || '') + ' · ' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up' + (e.calendarType ? ' · ' + esc(e.calendarType) : '') + '</div></div>' +
+      '<a href="index.html' + (e.calendarType ? '' : '') + '" style="font-weight:600;font-size:13px">Events Calendar →</a></div>').join('') : '<div class="ro empty" style="padding:10px 0">No events yet. Choose days on the task to create them.</div>') + '</div></div>';
+  const ch = changedNames();
+  if (ch.length) html += '<div class="savebar" role="region" aria-label="Unsaved changes"><span style="font-size:13px"><b>' + ch.length + ' unsaved change' + (ch.length === 1 ? '' : 's') + '</b> · ' + esc(ch.slice(0, 3).join(', ')) + (ch.length > 3 ? '…' : '') + '</span><span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn-ghost" id="discard">Discard</button><button type="button" class="btn" id="save"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save to Airtable') + '</button></span></div>';
+  box.innerHTML = html;
+  wire(box);
+}
+function set(name, value) { state.vals[name] = value; }
+function wire(box) {
+  box.querySelectorAll('[data-f]').forEach(el => {
+    const fl = state.schema.fields.find(x => x.name === el.dataset.f);
+    const read = () => fl.type === 'checkbox' ? el.checked : ['number', 'currency', 'percent'].includes(fl.type) ? (el.value === '' ? null : Number(el.value)) : (el.value === '' && ['singleSelect', 'date'].includes(fl.type) ? null : el.value);
+    if (['checkbox', 'singleSelect', 'date'].includes(fl.type)) el.onchange = () => { set(fl.name, read()); renderDetail(); };
+    else { el.oninput = () => { set(fl.name, read()); syncBar(); el.closest('.bk-row').classList.toggle('changed', JSON.stringify(state.vals[fl.name] ?? null) !== JSON.stringify(state.rec.values[fl.name] ?? null)); }; el.onchange = () => renderDetail(); }
+  });
+  box.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const n = b.dataset.ms, cur = (state.vals[n] || []).slice(), i = cur.indexOf(b.dataset.v); i >= 0 ? cur.splice(i, 1) : cur.push(b.dataset.v); set(n, cur); renderDetail(); });
+  box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = () => { const [n, x] = b.dataset.unlink.split('|'); set(n, (state.vals[n] || []).filter(y => y !== x)); renderDetail(); });
+  box.querySelectorAll('[data-pick]').forEach(b => b.onclick = async () => {
+    const n = b.dataset.pick; state.picking = n; renderDetail();
+    if (!state.linkOpts[n]) { try { state.linkOpts[n] = state.preview ? [{ id: 'recPrevOpt000001', name: 'Pop-Up' }, { id: 'recPrevOpt000002', name: 'Slime Party' }] : (await getJSON(API + '?resource=link-options&field=' + encodeURIComponent(n))).options; } catch (err) { state.picking = ''; toast('Could not load options: ' + err.message); } renderDetail(); }
+  });
+  box.querySelectorAll('[data-link]').forEach(s => s.onchange = () => { const n = s.dataset.link; if (s.value) { set(n, (state.vals[n] || []).concat(s.value)); const o = state.linkOpts[n].find(x => x.id === s.value); if (o) state.rec.names[o.id] = o.name; } state.picking = ''; renderDetail(); });
+  box.querySelectorAll('[data-addslot]').forEach(b => b.onclick = () => { set(b.dataset.addslot, true); renderDetail(); });
+  box.querySelectorAll('[data-showslot]').forEach(b => b.onclick = () => { state['show_' + b.dataset.showslot] = true; renderDetail(); });
+  const tog = box.querySelector('#toggle-other'); if (tog) tog.onclick = () => { state.showOther = !state.showOther; renderDetail(); };
+  const d = box.querySelector('#discard'); if (d) d.onclick = () => { state.vals = JSON.parse(JSON.stringify(state.rec.values)); renderDetail(); };
+  const sv = box.querySelector('#save'); if (sv) sv.onclick = save;
+}
+function syncBar() {
+  const n = changedNames().length, bar = document.querySelector('.savebar');
+  if (!!bar !== !!n) renderDetail();
+  else if (bar) bar.querySelector('b').textContent = n + ' unsaved change' + (n === 1 ? '' : 's');
+}
+async function save() {
+  const names = changedNames(); if (!names.length || state.busy) return;
+  if (state.preview) { toast('Saving is disabled in preview mode.'); return; }
+  const fields = {}; names.forEach(n => { fields[n] = state.vals[n]; });
+  state.busy = true; renderDetail();
+  try {
+    state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields }) });
+    state.vals = JSON.parse(JSON.stringify(state.rec.values));
+    const b = state.list.find(x => x.id === state.id); if (b && state.rec.values[state.schema.primary]) b.name = state.rec.values[state.schema.primary];
+    toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved'); renderList();
+  } catch (err) { toast('Could not save: ' + err.message); }
+  state.busy = false; renderDetail();
+}
+
+const PREVIEW = {
+  schema: { table: 'Bookings', primary: 'Booking Name', fields: [
+    { name: 'Booking Name', type: 'formula', readOnly: true }, { name: 'School Name (Organizations)', type: 'multipleRecordLinks', linkedTable: 'Organizations' },
+    { name: 'School Address', type: 'multipleLookupValues', readOnly: true }, { name: 'Income Category', type: 'singleSelect', choices: ['Low', 'Middle', 'High'] },
+    { name: 'Contact Name', type: 'singleLineText' }, { name: 'Contact Email', type: 'email' },
+    { name: 'Non-general Service?', type: 'checkbox' }, { name: 'New Service Name (1)', type: 'singleLineText' },
+    { name: 'Type of Service 1', type: 'multipleRecordLinks', linkedTable: 'Services' }, { name: 'Number of Classrooms', type: 'number' },
+    { name: 'Add 2nd Service', type: 'checkbox' }, { name: '2nd Service', type: 'multipleRecordLinks', linkedTable: 'Services' }, { name: 'Number of Weeks (2nd Service)', type: 'number' },
+    { name: 'Add 3rd Service', type: 'checkbox' }, { name: 'Type of Service 3', type: 'multipleRecordLinks', linkedTable: 'Services' },
+    { name: 'Work Order', type: 'multipleAttachments', readOnly: true }, { name: 'WO Version', type: 'number' }, { name: 'Regenerate Work Order', type: 'checkbox' }, { name: 'Open WO Doc', type: 'button', readOnly: true },
+    { name: 'Tasks', type: 'multipleRecordLinks', related: 'tasks' }, { name: 'Notes', type: 'multilineText' }] },
+  list: [{ id: 'recPreviewBook001', name: 'Pedro Lopez PS 000 - 12-14-2026', created: '2026-12-14T15:00:00Z' }, { id: 'recPreviewBook002', name: 'P.S. 53 - 12-10-2026', created: '2026-12-10T15:00:00Z' }],
+  rec: { id: 'recPreviewBook001', created: '2026-12-14T15:00:00Z', names: { recOrg00000000001: 'Pedro Lopez PS 000', recSvc00000000001: 'Pop-Up' },
+    values: { 'Booking Name': 'Pedro Lopez PS 000 - 12-14-2026', 'School Name (Organizations)': ['recOrg00000000001'], 'School Address': '', 'Income Category': null, 'Contact Name': 'Pedro Lopez', 'Contact Email': 'pedro@example.org',
+      'Non-general Service?': false, 'New Service Name (1)': null, 'Type of Service 1': ['recSvc00000000001'], 'Number of Classrooms': 10, 'Add 2nd Service': false, '2nd Service': [], 'Number of Weeks (2nd Service)': null, 'Add 3rd Service': false, 'Type of Service 3': [],
+      'Work Order': [], 'WO Version': 0, 'Regenerate Work Order': false, 'Open WO Doc': { label: 'Edit', url: 'https://example.org' }, 'Tasks': [], 'Notes': '' },
+    tasks: [{ id: 'recTask0000000001', name: 'Pedro Lopez PS 000 - Pop-Up' }],
+    events: [{ id: 'recEvt00000000001', date: '2026-12-15', start: '10:00', end: '14:00', status: 'Active', users: 1, limit: 6, calendarType: '', name: 'Pedro Lopez PS 000 - Pop-Up' }] }
+};
+
+document.getElementById('search').oninput = e => { state.query = e.target.value; renderList(); };
+document.getElementById('refresh').onclick = () => { if (!confirmLeave()) return; state.linkOpts = {}; boot(); };
+window.addEventListener('beforeunload', e => { if (changedNames().length) { e.preventDefault(); e.returnValue = ''; } });
+boot();
+</script>
+</body>
+</html>
