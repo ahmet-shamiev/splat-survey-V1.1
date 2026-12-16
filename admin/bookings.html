@@ -504,9 +504,9 @@ function controlHTML(fl, opts = {}) {
 }
 const LABEL_TYPES = ['checkbox', 'singleSelect', 'multilineText', 'richText', 'number', 'currency', 'percent', 'date', 'singleLineText', 'email', 'url', 'phoneNumber'];
 // A labelled row (used for Contact and "More fields").
-function fieldHTML(fl) {
+function fieldHTML(fl, label) {
   const labelFor = LABEL_TYPES.includes(fl.type) && !fl.readOnly;
-  return '<div class="bk-row' + (isChanged(fl.name) ? ' changed' : '') + '">' + (labelFor ? '<label for="' + fid(fl.name) + '"' : '<div class="bk-name"') + ' title="' + esc(fl.description) + '">' + esc(fl.name) +
+  return '<div class="bk-row' + (isChanged(fl.name) ? ' changed' : '') + '">' + (labelFor ? '<label for="' + fid(fl.name) + '"' : '<div class="bk-name"') + ' title="' + esc(fl.name + (fl.description ? ' · ' + fl.description : '')) + '">' + esc(label || fl.name) +
     (fl.readOnly && fl.type !== 'button' ? '<span class="lock" title="Calculated by Airtable">auto</span>' : '') + (labelFor ? '</label>' : '</div>') +
     '<div style="min-width:0' + (fl.type === 'checkbox' ? ';padding:8px 0' : '') + '">' + controlHTML(fl) + '</div></div>';
 }
@@ -539,6 +539,11 @@ function buildRoles() {
   R.sow = { file: find(/^sow( pdf| file)?$/i), ver: find(/^sow version$/i), regen: find(/^(re)?generate sow$/i), open: find(/^open sow doc/i) };
   // School details
   R.school = find(/school name/i, x => x.type === 'multipleRecordLinks') || find(/organi[sz]ation/i, x => x.type === 'multipleRecordLinks');
+  // Contact: only these fields are shown. The additional contact fields show when "Additional Contact?" is ticked.
+  R.contact = { specify: find(/^specify contact$/i), name: find(/^contact name$/i), cell: find(/^cell phone/i), email: find(/^email\b/i),
+    addOn: find(/^additional contact\s*\?$/i, x => x.type === 'checkbox'), add: find(/^additional contact$/i), addEmail: find(/^additional contact email$/i), addType: find(/^type of additional contact$/i) };
+  // Quote Proposal: opens when "Quote request?" is ticked.
+  R.quote = { on: find(/^quote request\s*\??$/i), recipient: find(/^quote recipient/i), subject: find(/^quote subject/i), message: find(/^quote message/i), send: find(/^send as (a )?quote/i) };
   R.address = find(/school address/i); R.phone = find(/school phone/i); R.subway = find(/subway/i); R.income = find(/income category/i);
   // General services: "Type of Service 1" … "Type of Service 6"; slot 1 fields have no ending, the others end with "(2nd Service)" or "(2)".
   const slotNames = (base, n) => n === 1 ? [base, base + ' (1)', base + ' 1', base + ' (1st Service)']
@@ -622,6 +627,7 @@ function isOpen(k) {
   if (k === 'docs') return saved.docs ?? false;
   if (k === 'school') return saved.school ?? true;
   if (k === 'contact') return saved.contact ?? true;
+  if (k === 'quote') return state.open.quote ?? (!!state.roles.quote.on && state.vals[state.roles.quote.on.name] === true);
   return state.open[k] ?? false;
 }
 function toggleBlock(k) {
@@ -723,6 +729,26 @@ function schoolHTML() {
   return blockHTML('school', 'School Details', esc(school ? 'Address, phone and income category for this booking' : 'Click to ' + (isOpen('school') ? 'close' : 'open')), right, body);
 }
 
+// ---------- Quote Proposal ----------
+function quoteHTML() {
+  const Q = state.roles.quote; if (!Q.on && !Q.recipient && !Q.subject && !Q.message && !Q.send) return '';
+  const on = Q.on ? val(Q.on) === true : true;
+  const right = Q.on ? '<span class="inc-chip' + (on ? '' : ' none') + '">' + (on ? 'Quote requested' : 'No quote request') + '</span>' : '';
+  let body = Q.on ? fieldHTML(Q.on, 'Quote request?') : '';
+  if (on) body += [[Q.recipient, 'Quote recipient'], [Q.subject, 'Quote Subject'], [Q.message, 'Quote Message'], [Q.send, 'Send as a Quote']].filter(x => x[0]).map(x => fieldHTML(x[0], x[1])).join('');
+  else body += '<div class="empty-note" style="padding-top:10px">Tick “Quote request?” to write the quote.</div>';
+  return blockHTML('quote', 'Quote Proposal', on ? 'Recipient, subject and message of the quote' : 'Opens when “Quote request?” is ticked', right, body);
+}
+// ---------- Contact ----------
+function contactHTML() {
+  const C = state.roles.contact, list = [[C.specify, 'Specify Contact'], [C.name, 'Contact Name'], [C.cell, 'Cell Phone'], [C.email, 'Email'], [C.addOn, 'Additional Contact?']];
+  if (C.addOn && val(C.addOn) === true) list.push([C.add, 'Additional Contact'], [C.addEmail, 'Additional Contact Email'], [C.addType, 'Type of Additional Contact']);
+  const rows = list.filter(x => x[0]);
+  if (!rows.length) return '';
+  const who = C.name ? String(val(C.name) || '') : '';
+  return blockHTML('contact', 'Contact', 'Who booked', who ? '<span class="hchip">' + esc(who) + '</span>' : '', rows.map(x => fieldHTML(x[0], x[1])).join(''));
+}
+
 // ---------- Non-General Services ----------
 function nonGenHTML() {
   const R = state.roles; if (!R.ng.length) return '';
@@ -801,18 +827,8 @@ function renderDetail() {
   if (state.loading) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:#64748B">Loading booking…</div></div>'; renderBar(); return; }
   if (!state.rec) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:' + (state.error ? '#a05252' : '#64748B') + '">' + esc(state.error || 'Choose a booking on the left.') + '</div></div>'; renderBar(); return; }
   const S = state.schema, R = state.roles, title = state.rec.values[S.primary] || (state.list.find(b => b.id === state.id) || {}).name || 'Booking';
-  // Fields not used by a block above: Contact, then "More fields" (closed).
-  const contact = [], other = [];
-  S.fields.forEach(fl => {
-    if (fl.related || fl.name === S.primary || R.claimed.has(fl.name)) return;
-    if (/^add\s+(2nd|3rd|4th|5th|6th)\s+service/i.test(fl.name) || /^total price/i.test(fl.name)) return;
-    (sectionOf(fl.name) === 'contact' ? contact : other).push(fl);
-  });
   let html = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px"><div><h2 style="margin:0;font-family:\'Fredoka\',sans-serif;font-size:22px;font-weight:600">' + esc(title) + '</h2><div style="font-size:12px;color:#64748B;margin-top:4px;font-family:\'JetBrains Mono\',monospace">Created ' + esc(fmtCreated(state.rec.created)) + '</div></div></div>';
-  html += summaryHTML() + docsHTML() + schoolHTML();
-  if (contact.length) html += blockHTML('contact', 'Contact', 'Who booked', '', contact.map(fieldHTML).join(''));
-  html += nonGenHTML() + generalHTML();
-  if (other.length) html += blockHTML('other', 'More fields', other.length + (other.length === 1 ? ' other field' : ' other fields') + ' from the booking form', '', other.map(fieldHTML).join(''));
+  html += summaryHTML() + docsHTML() + schoolHTML() + quoteHTML() + contactHTML() + nonGenHTML() + generalHTML();
   const Rr = state.rec;
   html += '<div class="bk-sec"><h2>Related tasks<span class="count">' + Rr.tasks.length + '</span></h2><div class="bk-body">' +
     (Rr.tasks.length ? Rr.tasks.map(t => '<div class="rel-row" style="grid-template-columns:minmax(0,1fr) auto"><div style="font-weight:600">' + esc(t.name) + '</div><a href="tasks.html?q=' + encodeURIComponent(t.name) + '" style="font-weight:600;font-size:13px">Open in Tasks →</a></div>').join('') : '<div class="ro empty" style="padding:10px 0">No tasks for this booking.</div>') + '</div></div>';
@@ -826,7 +842,7 @@ function renderDetail() {
 }
 // Re-draw one block only (keeps the cursor where it is in the other blocks).
 function renderBlock(k) {
-  const fn = { summary: summaryHTML, docs: docsHTML, school: schoolHTML, nongen: nonGenHTML, general: generalHTML }[k];
+  const fn = { summary: summaryHTML, docs: docsHTML, school: schoolHTML, quote: quoteHTML, contact: contactHTML, nongen: nonGenHTML, general: generalHTML }[k];
   if (!fn) { renderDetail(); return; }
   const el = document.getElementById(k === 'summary' ? 'summary' : 'blk-' + k); if (!el) return;
   const html = fn();
@@ -876,7 +892,7 @@ function wire(box) {
     const fl = state.schema.fields.find(x => x.name === el.dataset.f); if (!fl) return;
     const read = () => fl.type === 'checkbox' ? el.checked : isNum(fl) ? (el.value === '' ? null : Number(el.value)) : (el.value === '' && ['singleSelect', 'date'].includes(fl.type) ? null : el.value);
     const blk = el.closest('.blk');
-    if (['checkbox', 'singleSelect', 'date'].includes(fl.type)) el.onchange = () => { set(fl.name, read()); if (blk) { renderBlock(blk.id.slice(4)); renderBlock('summary'); liveUpdate(); } else renderDetail(); };
+    if (['checkbox', 'singleSelect', 'date'].includes(fl.type)) el.onchange = () => { set(fl.name, read()); if (state.roles.quote.on && fl.name === state.roles.quote.on.name) state.open.quote = undefined; if (blk) { renderBlock(blk.id.slice(4)); renderBlock('summary'); liveUpdate(); } else renderDetail(); };
     else {
       el.oninput = () => {
         set(fl.name, read());
@@ -893,7 +909,7 @@ function wire(box) {
     if (!state.linkOpts[n]) { try { state.linkOpts[n] = state.preview ? PREVIEW.linkOpts : (await getJSON(API + '?resource=link-options&field=' + encodeURIComponent(n))).options; } catch (err) { state.picking = ''; toast('Could not load options: ' + err.message); } renderDetail(); }
   });
   box.querySelectorAll('[data-link]').forEach(s => s.onchange = () => { const n = s.dataset.link; if (s.value) { set(n, (state.vals[n] || []).concat(s.value)); const o = state.linkOpts[n].find(x => x.id === s.value); if (o) state.rec.names[o.id] = o.name; } state.picking = ''; renderDetail(); });
-  box.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { toggleBlock(b.dataset.tg); if (b.dataset.tg === 'other' || b.dataset.tg === 'contact') renderDetail(); else renderBlock(b.dataset.tg); const n = document.querySelector('[data-tg="' + b.dataset.tg + '"]'); if (n) n.focus(); });
+  box.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { toggleBlock(b.dataset.tg); renderBlock(b.dataset.tg); const n = document.querySelector('[data-tg="' + b.dataset.tg + '"]'); if (n) n.focus(); });
   // Service type (link to Services): one service per slot.
   box.querySelectorAll('[data-type]').forEach(s => s.onchange = () => {
     const n = s.dataset.type, o = (state.linkOpts[n] || []).find(x => x.id === s.value);
@@ -976,7 +992,7 @@ async function save() {
   const snap = docsSnapshot();
   state.busy = true; renderBar();
   try {
-    state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields, pulse: regen ? [R.confirm.name] : [] }) });
+    state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields, pulse: (regen ? [R.confirm.name] : []).concat(R.quote.send && fields[R.quote.send.name] === true ? [R.quote.send.name] : []) }) });
     state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.confirm = true;
     const b = state.list.find(x => x.id === state.id); if (b && state.rec.values[state.schema.primary]) b.name = state.rec.values[state.schema.primary];
     toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved' + (regen ? '. Updating Work Order & SOW…' : '')); renderList();
@@ -994,7 +1010,11 @@ const PREVIEW = (() => {
     F('SOW', 'multipleAttachments', RO), F('SOW Version', 'number'), F('Regenerate SOW', 'checkbox'), F('Open SOW Doc', 'button', RO),
     F('School Name (Organizations)', 'multipleRecordLinks', { linkedTable: 'Organizations' }), F('School Address', 'singleLineText'), F('School Phone', 'phoneNumber'), F('Nearest Subway', 'singleLineText'),
     F('Income Category', 'singleSelect', { choices: ['Private', 'DYCD', 'PTA', 'Charter', 'DOE', 'City Agency'] }),
-    F('Contact Name', 'singleLineText'), F('Contact Email', 'email'), F('Contact Phone', 'phoneNumber'),
+    F('Billing Contact Email (from School Name (Organizations))', 'lookup', RO), F('New Contact', 'singleLineText'),
+    F('Specify Contact', 'multipleRecordLinks', { linkedTable: 'Contacts' }), F('Contact Name', 'singleLineText'), F('Cell Phone (from Specify Contact)', 'lookup', RO), F('Email (from Specify Contact)', 'lookup', RO),
+    F('Contact Email', 'lookup', RO), F('Additional Contact?', 'checkbox'), F('Additional Contact', 'singleLineText'), F('Additional Contact Email', 'email'),
+    F('Type of Additional Contact', 'singleSelect', { choices: ['Billing', 'Teacher', 'Principal'] }),
+    F('Quote request?', 'checkbox'), F('Quote recipient', 'email'), F('Quote Subject', 'singleLineText'), F('Quote Message', 'multilineText'), F('Send as a Quote', 'checkbox'),
     F('Non-General Service?', 'checkbox')
   ];
   for (let n = 1; n <= 3; n++) fields.push(F('New Service Name (' + n + ')', 'singleLineText'), F('New Service Item Name (' + n + ')', 'singleLineText'), F('New Service Item Quantity (' + n + ')', 'number'), F("New Service Item's Price (" + n + ')', 'currency'), F('New Service Total Cost (' + n + ')', 'formula', RO));
@@ -1013,7 +1033,7 @@ const PREVIEW = (() => {
     'Work Order': [{ name: 'WO_BNS-PS146K_v3.pdf', url: 'https://example.org/wo.pdf', size: 188416 }], 'WO Version': 3, 'Open WO Doc': { label: 'Open', url: 'https://docs.google.com/document/d/example' },
     'SOW': [], 'SOW Version': 0, 'Open SOW Doc': null,
     'School Name (Organizations)': ['recOrg00000000001'], 'School Address': '345 Holmes Ln, Brooklyn, NY 11236', 'School Phone': '(718) 555-0146', 'Nearest Subway': 'L to Rockaway Pkwy',
-    'Income Category': 'DOE', 'Contact Name': 'Pedro Lopez', 'Contact Email': 'pedro@example.org',
+    'Income Category': 'DOE', 'Contact Name': 'Marlin Nieves', 'Specify Contact': ['recCon00000000001'], 'Cell Phone (from Specify Contact)': '(718) 326-6360', 'Email (from Specify Contact)': 'MNieves36@schools.nyc.gov', 'New Contact': 'MNieves36@schools.nyc.gov',
     'Type of Service 1': ['recSvc00000000001'], 'Number of Classrooms': 6, 'Total Price (1)': '$2,220',
     'Add 2nd Service': true, 'Type of Service 2': ['recSvc00000000003'], 'Number of Sessions (2nd Service)': 10, 'Extended supervision required (2nd Service)': true, 'Total Price (2)': '$3,550',
     'Non-General Service?': true, 'New Service Name (1)': 'Science Night', 'New Service Item Name (1)': 'Goggles', 'New Service Item Quantity (1)': 20, "New Service Item's Price (1)": 10, 'New Service Total Cost (1)': '$200'
@@ -1024,7 +1044,7 @@ const PREVIEW = (() => {
     linkOpts: [{ id: 'recSvc00000000001', name: 'Pop-Up' }, { id: 'recSvc00000000002', name: 'Residency School Day' }, { id: 'recSvc00000000003', name: 'Residency After School' },
       { id: 'recSvc00000000004', name: 'Slime Party' }, { id: 'recSvc00000000005', name: 'Slime Kit' }, { id: 'recSvc00000000006', name: 'Summer Rising' }],
     rec: { id: 'recPreviewBook001', created: '2026-09-24T15:00:00Z', values,
-      names: { recOrg00000000001: 'BNS PS 146K', recSvc00000000001: 'Pop-Up', recSvc00000000003: 'Residency After School' },
+      names: { recCon00000000001: 'Marlin Nieves', recOrg00000000001: 'BNS PS 146K', recSvc00000000001: 'Pop-Up', recSvc00000000003: 'Residency After School' },
       tasks: [{ id: 'recTask0000000001', name: 'BNS PS 146K - Pop-Up' }],
       events: [{ id: 'recEvt00000000001', date: '2026-10-02', start: '10:00', end: '14:00', status: 'Active', users: 1, limit: 6, calendarType: '', name: 'BNS PS 146K - Pop-Up' }] }
   };
