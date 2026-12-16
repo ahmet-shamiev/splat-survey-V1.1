@@ -160,6 +160,13 @@
   .lock-note { font-size:12px; font-weight:600; color:#64748B; display:inline-flex; align-items:center; gap:5px; }
   .school-card { display:flex; align-items:center; gap:12px; border:1px solid #E2E8F0; background:#F8FAFC; border-radius:8px; padding:12px 14px; }
   .school-ic { width:36px; height:36px; border-radius:6px; background:#E9FDFC; color:#0B7A75; display:flex; align-items:center; justify-content:center; flex:none; }
+  .school-card .btn-line { flex:none; }
+  .school-card.chg { border-color:#0B7A75; background:#F0FDFC; }
+  .school-pick { display:flex; gap:8px; margin-top:8px; }
+  .school-res { border:1px solid #E2E8F0; border-radius:6px; padding:4px; margin-top:6px; max-height:300px; overflow:auto; display:flex; flex-direction:column; }
+  .school-opt { cursor:pointer; text-align:left; border:none; background:#fff; border-radius:4px; padding:8px 10px; font-size:14px; font-weight:600; color:#0F172A; }
+  .school-opt:hover, .school-opt:focus-visible { background:#E9FDFC; }
+  .school-opt.on { color:#08605C; }
   .sd-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; margin-top:18px; }
   .sd-grid .wide { grid-column:1 / -1; }
   .inc-row { display:flex; flex-wrap:wrap; gap:6px; }
@@ -367,7 +374,7 @@ function renderFilter() {
 }
 
 
-const state = { filter: loadFilter(), schema: null, roles: null, list: [], query: '', id: new URLSearchParams(location.search).get('id') || '', rec: null, vals: {}, busy: false, loading: false, error: '', preview: false, linkOpts: {}, loadingOpts: {}, picking: '', open: {}, added: {}, ask: '', job: null, confirm: true };
+const state = { filter: loadFilter(), schema: null, roles: null, list: [], query: '', id: new URLSearchParams(location.search).get('id') || '', rec: null, vals: {}, busy: false, loading: false, error: '', preview: false, linkOpts: {}, loadingOpts: {}, picking: '', open: {}, added: {}, ask: '', job: null, confirm: true, schoolPick: false, schoolQ: '', schoolRes: [], schoolSeq: 0, schoolLoading: false };
 function toast(msg) { const m = document.getElementById('toast-mount'); m.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(toast.t); toast.t = setTimeout(() => { m.innerHTML = ''; }, 3600); }
 async function getJSON(url, init) {
   const res = await fetch(url, init); const raw = await res.text(); let data = {};
@@ -417,7 +424,7 @@ async function boot() {
   renderList(); if (state.id) openBooking(state.id); else renderDetail();
 }
 async function openBooking(id) {
-  state.id = id; state.loading = true; state.picking = ''; state.open = {}; state.added = {}; state.ask = ''; state.job = null; state.confirm = true; clearTimeout(state.jobTimer);
+  state.id = id; state.loading = true; state.picking = ''; state.open = {}; state.added = {}; state.ask = ''; state.schoolPick = false; state.schoolQ = ''; state.schoolRes = []; state.job = null; state.confirm = true; clearTimeout(state.jobTimer);
   history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(id));
   renderList(); renderDetail();
   try {
@@ -686,7 +693,7 @@ function docCard(kind) {
   if (info.openUrl) h += '<a class="btn-aqua" href="' + esc(info.openUrl) + '" target="_blank" rel="noopener">' + openLabel + ICON.ext + '</a>';
   if (canRegen && !running && state.ask !== kind) h += info.made ? '<button type="button" class="btn-line" data-regen="' + kind + '">' + ICON.regen + 'Regenerate</button>'
     : '<button type="button" class="btn-aqua" data-regen="' + kind + '">' + ICON.spark + 'Generate ' + label + '</button>';
-  h += '<span style="margin-left:auto;font-size:12px;color:#64748B">' + (info.openUrl ? 'Edit the live doc in Google Docs' : '') + '</span></div></div>';
+  h += '</div>' + (info.openUrl ? '<div style="font-size:12px;color:#64748B;margin-top:-6px">Edit the live doc in Google Docs</div>' : '') + '</div>';
   return h;
 }
 function docsHTML() {
@@ -712,8 +719,15 @@ function schoolHTML() {
   const fld = (f, label, link, extra) => !f ? '' : '<div class="fld' + (extra || '') + '"><span class="fld-h"><label for="' + fid(f.name) + '">' + esc(label) + '</label>' + (link || '') + '</span>' + (f.readOnly ? controlHTML(f) : controlHTML(f, { placeholder: label })) + '</div>';
   const addr = R.address ? String(val(R.address) || '') : '', phone = R.phone ? String(val(R.phone) || '') : '';
   let body = '';
-  if (R.school) body += '<div class="fld"><span class="fld-h"><span>School</span><span class="lock-note">' + ICON.lock + 'Linked to Organizations · can’t be changed here</span></span>' +
-    '<div class="school-card"><span class="school-ic">' + ICON.school + '</span><span style="flex:1;min-width:0;font-size:15px;font-weight:800">' + esc(school || 'No school linked') + '</span></div></div>';
+  if (R.school) {
+    const chg = isChanged(R.school.name), can = !R.school.readOnly;
+    body += '<div class="fld"><span class="fld-h"><span>School</span><span class="lock-note">' + (chg ? '<b style="color:#0B7A75">Changed · saves with the booking</b>' : 'Linked record in ' + esc(R.school.linkedTable || 'Organizations')) + '</span></span>' +
+      '<div class="school-card' + (chg ? ' chg' : '') + '"><span class="school-ic">' + ICON.school + '</span><span style="flex:1;min-width:0;font-size:15px;font-weight:800">' + esc(school || 'No school linked') + '</span>' +
+      (can && !state.schoolPick ? '<button type="button" class="btn-line sm" data-school-change>' + (school ? 'Change school' : 'Choose school') + '</button>' : '') + '</div>';
+    if (state.schoolPick) body += '<div class="school-pick"><label class="sr" for="school-q">Search schools</label><input class="inp" id="school-q" type="search" autocomplete="off" placeholder="Type a school name…" value="' + esc(state.schoolQ) + '">' +
+      '<button type="button" class="btn-line sm" data-school-cancel>Cancel</button></div><div id="school-res" class="school-res" role="listbox" aria-label="Schools">' + schoolResHTML() + '</div>';
+    body += '</div>';
+  }
   body += '<div class="sd-grid">' +
     fld(R.address, 'School Address', addr ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">Open in Maps ↗</a>' : '', ' wide') +
     fld(R.phone, 'School Phone', phone ? '<a href="tel:' + esc(phone.replace(/[^\d+]/g, '')) + '">Call</a>' : '') +
@@ -727,6 +741,37 @@ function schoolHTML() {
   }
   body += '</div>';
   return blockHTML('school', 'School Details', esc(school ? 'Address, phone and income category for this booking' : 'Click to ' + (isOpen('school') ? 'close' : 'open')), right, body);
+}
+
+function schoolResHTML() {
+  if (state.schoolLoading) return '<div class="hint" style="padding:8px 4px">Searching…</div>';
+  if ((state.schoolQ || '').trim().length < 2) return '<div class="hint" style="padding:8px 4px">Type at least 2 letters.</div>';
+  const cur = state.vals[state.roles.school.name] || [], res = state.schoolRes || [];
+  if (!res.length) return '<div class="hint" style="padding:8px 4px">No school found in ' + esc(state.roles.school.linkedTable || 'Organizations') + '.</div>';
+  return res.slice(0, 12).map(o => '<button type="button" role="option" class="school-opt' + (cur.includes(o.id) ? ' on' : '') + '" data-school-id="' + esc(o.id) + '">' + esc(o.name) + '</button>').join('') +
+    (res.length > 12 ? '<div class="hint" style="padding:6px 4px">' + (res.length - 12) + ' more. Type more letters to narrow it down.</div>' : '');
+}
+async function searchSchools() {
+  const q = (state.schoolQ || '').trim(), my = ++state.schoolSeq;
+  if (q.length < 2) { state.schoolRes = []; state.schoolLoading = false; drawSchoolRes(); return; }
+  state.schoolLoading = true; drawSchoolRes();
+  let res = [];
+  try {
+    res = state.preview ? PREVIEW.orgs.filter(o => o.name.toLowerCase().includes(q.toLowerCase()))
+      : (await getJSON(API + '?resource=link-options&field=' + encodeURIComponent(state.roles.school.name) + '&q=' + encodeURIComponent(q))).options;
+  } catch (err) { toast('Could not search schools: ' + err.message); }
+  if (my !== state.schoolSeq) return;
+  state.schoolRes = res; state.schoolLoading = false; drawSchoolRes();
+}
+function drawSchoolRes() {
+  const el = document.getElementById('school-res'); if (!el) return;
+  el.innerHTML = schoolResHTML();
+  el.querySelectorAll('[data-school-id]').forEach(b => b.onclick = () => {
+    const R = state.roles, o = (state.schoolRes || []).find(x => x.id === b.dataset.schoolId); if (!o) return;
+    state.rec.names[o.id] = o.name; set(R.school.name, [o.id]);
+    state.schoolPick = false; renderBlock('school'); liveUpdate();
+    const n = document.querySelector('[data-school-change]'); if (n) n.focus();
+  });
 }
 
 // ---------- Quote Proposal ----------
@@ -861,7 +906,7 @@ function renderBar() {
     (showConfirm ? '<label class="sb-confirm" title="Ticks “' + esc(state.roles.confirm.name) + '” in Airtable"><input type="checkbox" id="sb-confirm"' + (state.confirm ? ' checked' : '') + '>Update Work Order &amp; SOW after saving</label>' : '') +
     '<span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn-ghost" id="discard">Discard</button><button type="button" class="btn-aqua sm" id="save"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save to Airtable') + '</button></span></div>';
   const c = document.getElementById('sb-confirm'); if (c) c.onchange = () => { state.confirm = c.checked; };
-  document.getElementById('discard').onclick = () => { state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; renderDetail(); };
+  document.getElementById('discard').onclick = () => { state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.schoolPick = false; renderDetail(); };
   document.getElementById('save').onclick = save;
 }
 // While typing: update totals, the summary note and the save bar, without re-drawing the inputs.
@@ -946,6 +991,14 @@ function wire(box) {
     renderBlock('nongen'); liveUpdate();
     toast('Non-general service ' + s.n + ' removed. Save to apply it in Airtable.');
   });
+  box.querySelectorAll('[data-school-change]').forEach(b => b.onclick = () => { state.schoolPick = true; state.schoolQ = ''; state.schoolRes = []; renderBlock('school'); const q = document.getElementById('school-q'); if (q) q.focus(); });
+  box.querySelectorAll('[data-school-cancel]').forEach(b => b.onclick = () => { state.schoolPick = false; renderBlock('school'); const n = document.querySelector('[data-school-change]'); if (n) n.focus(); });
+  const sq = box.querySelector('#school-q');
+  if (sq) {
+    sq.oninput = () => { state.schoolQ = sq.value; clearTimeout(state.schoolTimer); state.schoolTimer = setTimeout(searchSchools, 300); };
+    sq.onkeydown = e => { if (e.key === 'Escape') { state.schoolPick = false; renderBlock('school'); } };
+    drawSchoolRes();
+  }
   // Generated docs: ask first, then tick the Regenerate box (or open the button's link) and watch for the new file.
   box.querySelectorAll('[data-regen]').forEach(b => b.onclick = () => { state.ask = b.dataset.regen; renderBlock('docs'); const y = document.querySelector('[data-regen-go]'); if (y) y.focus(); });
   box.querySelectorAll('[data-regen-cancel]').forEach(b => b.onclick = () => { const k = state.ask; state.ask = ''; renderBlock('docs'); const n = document.querySelector('[data-regen="' + k + '"]'); if (n) n.focus(); });
@@ -1044,6 +1097,7 @@ const PREVIEW = (() => {
   return {
     schema: { table: 'Bookings', primary: 'Booking Name', fields },
     list: [{ id: 'recPreviewBook001', name: 'BNS PS 146K - 09-24-2026', created: '2026-09-24T15:00:00Z' }, { id: 'recPreviewBook002', name: 'P.S. 53 - 12-10-2026', created: '2026-12-10T15:00:00Z' }],
+    orgs: [{ id: 'recOrg00000000001', name: 'BNS PS 146K' }, { id: 'recOrg00000000002', name: 'P.S. 53' }, { id: 'recOrg00000000003', name: 'P.S. 151 Lyndon B. Johnson' }, { id: 'recOrg00000000004', name: 'P.S. 139 Rego Park' }],
     linkOpts: [{ id: 'recSvc00000000001', name: 'Pop-Up' }, { id: 'recSvc00000000002', name: 'Residency School Day' }, { id: 'recSvc00000000003', name: 'Residency After School' },
       { id: 'recSvc00000000004', name: 'Slime Party' }, { id: 'recSvc00000000005', name: 'Slime Kit' }, { id: 'recSvc00000000006', name: 'Summer Rising' }],
     rec: { id: 'recPreviewBook001', created: '2026-09-24T15:00:00Z', values,
