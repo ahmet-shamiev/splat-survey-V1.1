@@ -197,7 +197,19 @@
   .mini { display:flex; flex-direction:column; gap:4px; }
   .mini > label { font-size:12px; font-weight:700; color:#475569; }
   .mini .inp { padding:8px 10px; }
-  .sup { display:inline-flex; align-items:center; gap:8px; height:38px; padding:0 12px; border:1px solid #E2E8F0; border-radius:6px; font-size:13px; font-weight:700; cursor:pointer; }
+  .gs-list { border:1px solid #E2E8F0; border-radius:8px; margin-bottom:12px; }
+  .gs-row { display:grid; grid-template-columns:minmax(200px,1.3fr) minmax(140px,1fr) minmax(150px,1fr) 110px 32px; gap:16px; align-items:end; padding:14px 16px; }
+  .gs-row + .gs-row { border-top:1px solid #F1F5F9; }
+  .gs-cell { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .gs-span { grid-column:span 2; }
+  .gs-lbl { font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#64748B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gs-cell .inp { width:100%; box-sizing:border-box; height:40px; }
+  .gs-note { display:flex; align-items:center; height:40px; }
+  .gs-tot { text-align:right; }
+  .gs-tot .tot { min-height:40px; display:flex; flex-direction:column; justify-content:center; align-items:flex-end; font-size:15px; }
+  .gs-tot .tot small { margin-top:1px; }
+  .gs-cell .xbtn { width:40px; height:40px; margin-left:-8px; }
+  .sup { display:flex; align-items:center; gap:8px; height:40px; box-sizing:border-box; padding:0 12px; border:1px solid #E2E8F0; border-radius:6px; font-size:13.5px; font-weight:700; cursor:pointer; color:#475569; }
   .sup input { width:16px; height:16px; accent-color:#0B7A75; margin:0; }
   .sup.on { border-color:#0B7A75; background:#E9FDFC; color:#08605C; }
   .sup.chg { box-shadow:0 0 0 2px #C9F7F3; }
@@ -212,9 +224,8 @@
   .sb-confirm { display:inline-flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; background:rgba(255,255,255,0.08); border-radius:6px; padding:6px 10px; }
   .sb-confirm input { width:16px; height:16px; accent-color:#21EDE3; margin:0; }
   @media (max-width: 1100px) {
-    .svc-row { grid-template-columns:minmax(0,1fr) 110px 32px; }
-    .svc-row .slot-n { grid-column:1 / -1; }
-    .svc-row .svc-fields { grid-column:1 / 2; }
+    .gs-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 100px 40px; }
+    .gs-row > .gs-cell:first-child { grid-column:1 / -1; }
     .ng-row { grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 32px; }
     .ng-row > :nth-child(4), .ng-row > :nth-child(5) { grid-column:span 1; }
     .ng-head { display:none; }
@@ -824,7 +835,7 @@ function nonGenHTML() {
 // ---------- General Services ----------
 function typeSelect(slot) {
   const f = slot.type, v = val(f), chg = isChanged(f.name) ? ' chg' : '', id = fid(f.name);
-  const lbl = '<label class="sr" for="' + id + '">' + esc(f.name) + '</label>';
+  const lbl = '';
   if (f.readOnly) return '<div class="ro">' + esc(svcTypeName(slot) || '—') + '</div>';
   if (f.type === 'multipleRecordLinks') {
     const cur = (v || [])[0] || '', opts = state.linkOpts[f.name];
@@ -844,22 +855,29 @@ function generalHTML() {
   const rows = R.gen.filter(slotUsed), free = R.gen.find(s => !slotUsed(s));
   const right = '<span class="hchip">' + rows.length + ' of ' + R.gen.length + ' used</span><span class="money-chip" data-grand="g">' + money(genTotal()) + '</span>';
   let body = '';
+  // Every row uses the same 5 columns: Service type | field 1 | field 2 | Total | remove. Each cell has its label on top, so all inputs line up.
+  const cell = (label, forId, inner, title) => '<div class="gs-cell"><' + (forId ? 'label for="' + forId + '"' : 'span') + ' class="gs-lbl"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</' + (forId ? 'label' : 'span') + '>' + inner + '</div>';
+  if (rows.length) body += '<div class="gs-list">';
   rows.forEach(s => {
     const key = svcKey(s), need = SVC_FIELDS[key], t = svcTotal(s);
     let fields = '';
-    if (!hasValue(val(s.type))) fields = '<span class="hint">Choose the service first</span>';
-    else if (!need) fields = '<span class="hint">No extra fields for this service</span>';
-    else need.forEach(k => {
-      const f = s.fields[k];
-      if (!f) { fields += '<span class="hint" title="No field named ' + esc(SVC_BASES[k]) + ' for this slot">' + SVC_LABELS[k] + ': no field</span>'; return; }
-      if (k === 'supervision' && f.type === 'checkbox' && !f.readOnly)
-        fields += '<label class="sup' + (val(f) ? ' on' : '') + (isChanged(f.name) ? ' chg' : '') + '" title="' + esc(f.name) + '"><input type="checkbox" id="' + fid(f.name) + '" data-f="' + esc(f.name) + '"' + (val(f) ? ' checked' : '') + '>Extended supervision</label>';
-      else fields += '<span class="mini" style="width:' + (k === 'kit' ? '210px' : '110px') + '"><label for="' + fid(f.name) + '" title="' + esc(f.name) + '">' + SVC_LABELS[k] + '</label>' + controlHTML(f) + '</span>';
-    });
-    body += '<div class="svc-row"><span class="slot-n">Service ' + s.n + '</span><span>' + typeSelect(s) + '</span><div class="svc-fields">' + fields + '</div>' +
-      '<span class="tot" data-tot="g' + s.n + '" title="' + esc(s.total ? s.total.name + ' · calculated by Airtable' : 'Estimated') + '"><span class="cap">Total</span>' + money(t.n) + (t.est ? '<small>est.</small>' : '') + '</span>' +
-      '<button type="button" class="xbtn" data-delsvc="' + s.n + '" aria-label="Remove service ' + s.n + '">' + ICON.trash + '</button></div>';
+    if (!hasValue(val(s.type))) fields = '<div class="gs-cell gs-span"><span class="gs-lbl">&nbsp;</span><span class="hint gs-note">Choose the service first</span></div>';
+    else if (!need) fields = '<div class="gs-cell gs-span"><span class="gs-lbl">&nbsp;</span><span class="hint gs-note">No extra fields for this service</span></div>';
+    else {
+      need.forEach(k => {
+        const f = s.fields[k];
+        if (!f) { fields += cell(SVC_LABELS[k], '', '<span class="hint gs-note" title="No field named ' + esc(SVC_BASES[k]) + ' for this slot">No field in Airtable</span>'); return; }
+        if (k === 'supervision' && f.type === 'checkbox' && !f.readOnly)
+          fields += cell('Extended supervision', fid(f.name), '<span class="sup' + (val(f) ? ' on' : '') + (isChanged(f.name) ? ' chg' : '') + '"><input type="checkbox" id="' + fid(f.name) + '" data-f="' + esc(f.name) + '"' + (val(f) ? ' checked' : '') + '>' + (val(f) ? 'Required' : 'Not required') + '</span>', f.name);
+        else fields += cell(SVC_LABELS[k], fid(f.name), controlHTML(f), f.name);
+      });
+      if (need.length < 2) fields += '<div class="gs-cell"></div>';
+    }
+    body += '<div class="gs-row">' + cell('Service ' + s.n, fid(s.type.name), typeSelect(s), s.type.name) + fields +
+      '<div class="gs-cell gs-tot"><span class="gs-lbl">Total</span><span class="tot" data-tot="g' + s.n + '" title="' + esc(s.total ? s.total.name + ' · calculated by Airtable' : 'Estimated') + '">' + money(t.n) + (t.est ? '<small>est.</small>' : '') + '</span></div>' +
+      '<div class="gs-cell"><span class="gs-lbl">&nbsp;</span><button type="button" class="xbtn" data-delsvc="' + s.n + '" aria-label="Remove service ' + s.n + '">' + ICON.trash + '</button></div></div>';
   });
+  if (rows.length) body += '</div>';
   if (!rows.length) body += '<div class="empty-note">No general services on this booking.</div>';
   body += '<div class="blk-foot">' + (free ? '<button type="button" class="btn-line sm" data-addsvc="' + free.n + '">+ Add service</button><span style="font-size:12px;color:#64748B">' + (R.gen.length - rows.length) + ' left</span>' : '<span style="font-size:12px;color:#64748B">All ' + R.gen.length + ' used</span>') +
     '<span class="grand"><span class="cap">General total</span><span data-grand="g2">' + money(genTotal()) + '</span></span></div>' +
@@ -912,7 +930,7 @@ function renderBar() {
 // While typing: update totals, the summary note and the save bar, without re-drawing the inputs.
 function liveUpdate() {
   const R = state.roles, box = document.getElementById('detail');
-  R.gen.forEach(s => { const el = box.querySelector('[data-tot="g' + s.n + '"]'); if (el) { const t = svcTotal(s); el.innerHTML = '<span class="cap">Total</span>' + money(t.n) + (t.est ? '<small>est.</small>' : ''); } });
+  R.gen.forEach(s => { const el = box.querySelector('[data-tot="g' + s.n + '"]'); if (el) { const t = svcTotal(s); el.innerHTML = money(t.n) + (t.est ? '<small>est.</small>' : ''); } });
   R.ng.forEach(s => { const el = box.querySelector('[data-tot="ng' + s.n + '"]'); if (el) { const t = ngTotal(s); el.innerHTML = money(t.n) + (t.est ? '<small>est.</small>' : ''); } });
   box.querySelectorAll('[data-grand="g"],[data-grand="g2"]').forEach(el => { el.textContent = money(genTotal()); });
   box.querySelectorAll('[data-grand="ng"],[data-grand="ng2"]').forEach(el => { el.textContent = money(ngGrand()); });
