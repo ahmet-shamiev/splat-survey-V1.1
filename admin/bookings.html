@@ -548,7 +548,12 @@ function buildRoles() {
   const S = state.schema, byName = new Map(S.fields.map(f => [norm(f.name), f]));
   const claimed = new Set();
   const pick = cands => { for (const c of cands) { const f = byName.get(norm(c)); if (f && !claimed.has(f.name)) { claimed.add(f.name); return f; } } return null; };
-  const find = (re, pred) => { const f = S.fields.find(x => !claimed.has(x.name) && re.test(x.name) && (!pred || pred(x))); if (f) claimed.add(f.name); return f || null; };
+  // When several fields match, take the closest name: "School Phone" wins over "School Phone (from …)" or "Old School Phone".
+  const find = (re, pred) => {
+    const f = S.fields.filter(x => !claimed.has(x.name) && re.test(x.name) && (!pred || pred(x)))
+      .sort((a, b) => (/\(from /i.test(a.name) - /\(from /i.test(b.name)) || (re.test(a.name.trim()) && a.name.trim().search(re) === 0 ? 0 : 1) - (b.name.trim().search(re) === 0 ? 0 : 1) || a.name.length - b.name.length)[0];
+    if (f) claimed.add(f.name); return f || null;
+  };
   const R = {};
   R.details = find(/^booking details$/i);
   R.confirm = find(/confirm service change/i);
@@ -562,7 +567,7 @@ function buildRoles() {
     addOn: find(/^additional contact\s*\?$/i, x => x.type === 'checkbox'), add: find(/^additional contact$/i), addEmail: find(/^additional contact email$/i), addType: find(/^type of additional contact$/i) };
   // Quote Proposal: opens when "Quote request?" is ticked.
   R.quote = { on: find(/^quote request\s*\??$/i), recipient: find(/^quote recipient/i), subject: find(/^quote subject/i), message: find(/^quote message/i), send: find(/^send as (a )?quote/i) };
-  R.address = find(/school address/i); R.phone = find(/school phone/i); R.subway = find(/subway/i); R.income = find(/income category/i);
+  R.address = find(/school address/i); R.phone = find(/^\s*school phone\s*$/i) || find(/school phone/i); // the "School Phone" field, not "School Phone Number" R.subway = find(/subway/i); R.income = find(/income category/i);
   // General services: "Type of Service 1" … "Type of Service 6"; slot 1 fields have no ending, the others end with "(2nd Service)" or "(2)".
   const slotNames = (base, n) => n === 1 ? [base, base + ' (1)', base + ' 1', base + ' (1st Service)']
     : [base + ' (' + ORDN[n] + ' Service)', base + ' (' + n + ')', base + ' ' + n, base + ' (' + ORDN[n] + ')', base + ' - ' + ORDN[n] + ' Service'];
@@ -727,7 +732,7 @@ function schoolHTML() {
   const school = ids.map(x => state.rec.names[x] || x).join(', ');
   const inc = R.income ? val(R.income) : '';
   const right = (school ? '<span class="hchip" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(school) + '</span>' : '') + (R.income ? '<span class="inc-chip' + (inc ? '' : ' none') + '">' + esc(inc || 'No income category') + '</span>' : '');
-  const fld = (f, label, link, extra) => !f ? '' : '<div class="fld' + (extra || '') + '"><span class="fld-h"><label for="' + fid(f.name) + '">' + esc(label) + '</label>' + (link || '') + '</span>' + (f.readOnly ? controlHTML(f) : controlHTML(f, { placeholder: label })) + '</div>';
+  const fld = (f, label, link, extra) => !f ? '' : '<div class="fld' + (extra || '') + '"><span class="fld-h"><label for="' + fid(f.name) + '" title="Airtable field: ' + esc(f.name) + '">' + esc(label) + '</label>' + (link || '') + '</span>' + (f.readOnly ? controlHTML(f) : controlHTML(f, { placeholder: label })) + '</div>';
   const addr = R.address ? String(val(R.address) || '') : '', phone = R.phone ? String(val(R.phone) || '') : '';
   let body = '';
   if (R.school) {

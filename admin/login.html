@@ -189,7 +189,10 @@
   const params = new URLSearchParams(location.search);
   const nextUrl = (() => {
     const n = params.get('next') || '';
-    return /^\/(?!\/)[\w\-./?=&%#]*$/.test(n) && !n.startsWith('/login') ? n : 'index.html';
+    // After sign-in: the Bookings page. A link to another page (e.g. /tasks?q=…) still opens that page;
+    // the site's home address (/ or /index.html) goes to Bookings too.
+    const home = /^\/(index(\.html)?)?([?#].*)?$/.test(n);
+    return /^\/(?!\/)[\w\-./?=&%#]*$/.test(n) && !n.startsWith('/login') && !home ? n : 'bookings.html';
   })();
 
   function show(view) {
