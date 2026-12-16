@@ -467,7 +467,7 @@ const isNum = fl => ['number', 'currency', 'percent'].includes(fl.type);
 // Just the input for one field (any type). opts: { cls, style, placeholder }
 function controlHTML(fl, opts = {}) {
   const v = state.vals[fl.name];
-  const id = fid(fl.name), dn = 'data-f="' + esc(fl.name) + '"', chg = isChanged(fl.name) ? ' chg' : '';
+  const id = fid(fl.name) + (opts.sfx || ''), dn = 'data-f="' + esc(fl.name) + '"', chg = isChanged(fl.name) ? ' chg' : '';
   const cls = 'inp' + (opts.cls ? ' ' + opts.cls : '') + chg, st = opts.style ? ' style="' + opts.style + '"' : '', ph = opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '';
   if (fl.type === 'multipleAttachments')
     return (v || []).length ? '<div class="lchips">' + v.map(a => '<a class="lchip" style="padding-right:10px;text-decoration:none" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.name) + ' ↗</a>').join('') + '</div>' : '<div class="ro empty">No attachments</div>';
@@ -504,11 +504,11 @@ function controlHTML(fl, opts = {}) {
 }
 const LABEL_TYPES = ['checkbox', 'singleSelect', 'multilineText', 'richText', 'number', 'currency', 'percent', 'date', 'singleLineText', 'email', 'url', 'phoneNumber'];
 // A labelled row (used for Contact and "More fields").
-function fieldHTML(fl, label) {
+function fieldHTML(fl, label, sfx) {
   const labelFor = LABEL_TYPES.includes(fl.type) && !fl.readOnly;
-  return '<div class="bk-row' + (isChanged(fl.name) ? ' changed' : '') + '">' + (labelFor ? '<label for="' + fid(fl.name) + '"' : '<div class="bk-name"') + ' title="' + esc(fl.name + (fl.description ? ' · ' + fl.description : '')) + '">' + esc(label || fl.name) +
+  return '<div class="bk-row' + (isChanged(fl.name) ? ' changed' : '') + '">' + (labelFor ? '<label for="' + fid(fl.name) + (sfx || '') + '"' : '<div class="bk-name"') + ' title="' + esc(fl.name + (fl.description ? ' · ' + fl.description : '')) + '">' + esc(label || fl.name) +
     (fl.readOnly && fl.type !== 'button' ? '<span class="lock" title="Calculated by Airtable">auto</span>' : '') + (labelFor ? '</label>' : '</div>') +
-    '<div style="min-width:0' + (fl.type === 'checkbox' ? ';padding:8px 0' : '') + '">' + controlHTML(fl) + '</div></div>';
+    '<div style="min-width:0' + (fl.type === 'checkbox' ? ';padding:8px 0' : '') + '">' + controlHTML(fl, { sfx }) + '</div></div>';
 }
 
 // ---------- Which Airtable field plays which part (found by name, so small differences are fine) ----------
@@ -540,7 +540,7 @@ function buildRoles() {
   // School details
   R.school = find(/school name/i, x => x.type === 'multipleRecordLinks') || find(/organi[sz]ation/i, x => x.type === 'multipleRecordLinks');
   // Contact: only these fields are shown. The additional contact fields show when "Additional Contact?" is ticked.
-  R.contact = { specify: find(/^specify contact$/i), name: find(/^contact name$/i), cell: find(/^cell phone/i), email: find(/^email\b/i),
+  R.contact = { specify: find(/^specify contact$/i), newContact: find(/^new contact$/i), name: find(/^contact name$/i), cell: find(/^cell phone/i), email: find(/^email\b/i),
     addOn: find(/^additional contact\s*\?$/i, x => x.type === 'checkbox'), add: find(/^additional contact$/i), addEmail: find(/^additional contact email$/i), addType: find(/^type of additional contact$/i) };
   // Quote Proposal: opens when "Quote request?" is ticked.
   R.quote = { on: find(/^quote request\s*\??$/i), recipient: find(/^quote recipient/i), subject: find(/^quote subject/i), message: find(/^quote message/i), send: find(/^send as (a )?quote/i) };
@@ -741,12 +741,14 @@ function quoteHTML() {
 }
 // ---------- Contact ----------
 function contactHTML() {
-  const C = state.roles.contact, list = [[C.specify, 'Specify Contact'], [C.name, 'Contact Name'], [C.cell, 'Cell Phone'], [C.email, 'Email'], [C.addOn, 'Additional Contact?']];
+  const C = state.roles.contact, R = state.roles;
+  // School Phone is also in School Details: same Airtable field, kept in step while typing.
+  const list = [[C.specify, 'Specify Contact'], [C.newContact, 'New Contact'], [C.name, 'Contact Name'], [C.cell, 'Cell Phone'], [C.email, 'Email'], [R.phone, 'School Phone', '-c'], [C.addOn, 'Additional Contact?']];
   if (C.addOn && val(C.addOn) === true) list.push([C.add, 'Additional Contact'], [C.addEmail, 'Additional Contact Email'], [C.addType, 'Type of Additional Contact']);
   const rows = list.filter(x => x[0]);
   if (!rows.length) return '';
   const who = C.name ? String(val(C.name) || '') : '';
-  return blockHTML('contact', 'Contact', 'Who booked', who ? '<span class="hchip">' + esc(who) + '</span>' : '', rows.map(x => fieldHTML(x[0], x[1])).join(''));
+  return blockHTML('contact', 'Contact', 'Who booked', who ? '<span class="hchip">' + esc(who) + '</span>' : '', rows.map(x => fieldHTML(x[0], x[1], x[2])).join(''));
 }
 
 // ---------- Non-General Services ----------
@@ -896,6 +898,7 @@ function wire(box) {
     else {
       el.oninput = () => {
         set(fl.name, read());
+        document.querySelectorAll('[data-f="' + CSS.escape(fl.name) + '"]').forEach(o => { if (o !== el) { o.value = el.value; o.classList.toggle('chg', isChanged(fl.name)); } });
         el.classList.toggle('chg', isChanged(fl.name));
         const row = el.closest('.bk-row'); if (row) row.classList.toggle('changed', isChanged(fl.name));
         liveUpdate();
