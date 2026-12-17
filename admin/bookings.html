@@ -567,7 +567,8 @@ function buildRoles() {
     addOn: find(/^additional contact\s*\?$/i, x => x.type === 'checkbox'), add: find(/^additional contact$/i), addEmail: find(/^additional contact email$/i), addType: find(/^type of additional contact$/i) };
   // Quote Proposal: opens when "Quote request?" is ticked.
   R.quote = { on: find(/^quote request\s*\??$/i), recipient: find(/^quote recipient/i), subject: find(/^quote subject/i), message: find(/^quote message/i), send: find(/^send as (a )?quote/i) };
-  R.address = find(/school address/i); R.phone = find(/^\s*school phone\s*$/i) || find(/school phone/i); // the "School Phone" field, not "School Phone Number" R.subway = find(/subway/i); R.income = find(/income category/i);
+  R.address = find(/school address/i); R.phone = find(/^\s*school phone\s*$/i) || find(/school phone/i); // the "School Phone" field, not "School Phone Number"
+  R.subway = find(/^\s*nearest subway\s*$/i) || find(/subway/i); R.income = find(/^\s*income category\s*$/i) || find(/income category/i);
   // General services: "Type of Service 1" … "Type of Service 6"; slot 1 fields have no ending, the others end with "(2nd Service)" or "(2)".
   const slotNames = (base, n) => n === 1 ? [base, base + ' (1)', base + ' 1', base + ' (1st Service)']
     : [base + ' (' + ORDN[n] + ' Service)', base + ' (' + n + ')', base + ' ' + n, base + ' (' + ORDN[n] + ')', base + ' - ' + ORDN[n] + ' Service'];
