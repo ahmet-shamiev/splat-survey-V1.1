@@ -731,7 +731,7 @@ function docsHTML() {
   const ready = infos.filter(x => x.made).length;
   const hint = state.job ? '<span style="color:#08605C;font-weight:700">Updating ' + (state.job.kind === 'wo' ? 'the Work Order' : state.job.kind === 'sow' ? 'the SOW' : 'Work Order & SOW') + '…</span>'
     : ready + ' of ' + kinds.length + ' ready · click to ' + (isOpen('docs') ? 'close' : 'open');
-  return blockHTML('docs', 'Generated Docs', hint, chips, '<div class="doc-grid">' + kinds.map(docCard).join('') + '</div>');
+  return blockHTML('docs', 'Generated Docs', hint, '', '<div class="doc-grid">' + kinds.map(docCard).join('') + '</div>');
 }
 
 // ---------- School Details ----------
