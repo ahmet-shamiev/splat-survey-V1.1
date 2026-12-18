@@ -558,7 +558,7 @@ function buildRoles() {
   R.details = find(/^booking details$/i);
   R.confirm = find(/confirm service change/i);
   // Generated docs
-  R.wo = { file: find(/^(work order|wo)( pdf| file)?$/i), ver: find(/^(wo|work order) version$/i), regen: find(/^regenerate (wo|work order)$/i), open: find(/^open (wo|work order) doc/i) };
+  R.wo = { file: find(/^(work order|wo)( pdf| file)?$/i), ver: find(/^(wo|work order) version$/i), regen: find(/^\s*re-?generate\s+(the\s+)?(wo|work\s*order)\s*\??\s*$/i, x => x.type === 'checkbox') || find(/re-?generate.*(\bwo\b|work\s*order)/i, x => x.type === 'checkbox') || find(/^\s*re-?generate\s+(wo|work\s*order)/i), open: find(/^open (wo|work order) doc/i) };
   R.sow = { file: find(/^sow( pdf| file)?$/i), ver: find(/^sow version$/i), regen: find(/^(re)?generate sow$/i), open: find(/^open sow doc/i) };
   // School details
   R.school = find(/school name/i, x => x.type === 'multipleRecordLinks') || find(/organi[sz]ation/i, x => x.type === 'multipleRecordLinks');
@@ -930,12 +930,11 @@ function renderBar() {
   let why = '';
   if (!targets.length && priceChanged()) {
     const R = state.roles, d = f => f ? '“' + f.name + '” is a ' + f.type + ' field' : '';
-    why = 'Work Order can’t regenerate from here: ' + ([d(R.wo.regen), d(R.confirm)].filter(Boolean).join(', ') || 'no “Regenerate Work Order” checkbox found') + '. It needs to be a checkbox.';
+    why = 'Work Order can’t regenerate from here: ' + (d(R.wo.regen) || 'no “Regenerate Work Order” checkbox found') + '. It needs to be a checkbox.';
   }
   mount.innerHTML = '<div class="savebar" role="region" aria-label="Unsaved changes"><span style="font-size:13px"><b>' + ch.length + ' unsaved change' + (ch.length === 1 ? '' : 's') + '</b> · ' + esc(ch.slice(0, 3).join(', ')) + (ch.length > 3 ? '…' : '') + '</span>' +
-    (showConfirm ? '<label class="sb-confirm" title="Ticks ' + esc(targets.map(f => '“' + f.name + '”').join(' and ')) + ' in Airtable"><input type="checkbox" id="sb-confirm"' + (state.confirm ? ' checked' : '') + '>' + (state.roles.wo.regen && targets.includes(state.roles.wo.regen) ? 'Regenerate Work Order after saving' : 'Update Work Order &amp; SOW after saving') + '</label>' : '') +
+    (showConfirm ? '<span class="sb-confirm" title="Ticks ' + esc(targets.map(f => '“' + f.name + '”').join(' and ')) + ' in Airtable">' + ICON.regen + (state.roles.wo.regen && targets.includes(state.roles.wo.regen) ? 'Work Order regenerates after saving' : 'Work Order &amp; SOW update after saving') + '</span>' : '') +
     (why ? '<span style="font-size:12.5px;color:#FDE68A">' + esc(why) + '</span>' : '') + '<span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn-ghost" id="discard">Discard</button><button type="button" class="btn-aqua sm" id="save"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save to Airtable') + '</button></span></div>';
-  const c = document.getElementById('sb-confirm'); if (c) c.onchange = () => { state.confirm = c.checked; };
   document.getElementById('discard').onclick = () => { state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.schoolPick = false; renderDetail(); };
   document.getElementById('save').onclick = save;
 }
@@ -1072,14 +1071,15 @@ async function pollDocs() {
 // The checkboxes ticked when services change and the Admin keeps "Regenerate … after saving" ticked.
 function regenTargets() {
   const R = state.roles, ok = f => f && f.type === 'checkbox' && !f.readOnly;
-  return [R.confirm, R.wo.regen].filter(ok);
+  return [R.wo.regen].filter(ok); // only "Regenerate Work Order"; "Confirm Service Change" is no longer ticked
 }
 async function save() {
   const names = changedNames(); if (!names.length || state.busy) return;
   if (state.preview) { toast('Saving is disabled in preview mode.'); return; }
   const R = state.roles, fields = {}; names.forEach(n => { fields[n] = state.vals[n]; });
   // Service changes: tick "Confirm Service Change" and "Regenerate Work Order" (if the Admin keeps the box ticked).
-  const targets = priceChanged() && state.confirm ? regenTargets() : [], regen = targets.length > 0;
+  // Any change in Non-General or General Services ticks "Regenerate Work Order" in the same save.
+  const targets = priceChanged() ? regenTargets() : [], regen = targets.length > 0;
   targets.forEach(f => { fields[f.name] = true; });
   const woRegen = R.wo.regen && targets.includes(R.wo.regen);
   const snap = docsSnapshot();
