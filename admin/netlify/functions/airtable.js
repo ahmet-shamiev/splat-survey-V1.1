@@ -1127,6 +1127,11 @@ async function updateBooking(p) {
     fields[name] = value === '' && !['singleLineText', 'multilineText', 'richText', 'email', 'url', 'phoneNumber'].includes(fl.type) ? null : value;
   }
   if (!Object.keys(fields).length) throw Object.assign(new Error('Nothing to save'), { status: 400 });
+  // A service change: tick "Services Synced" in this same save, so the "new booking" Zaps (their views filter
+  // on "Services Synced is not checked") never see this booking enter a view, not even for a few seconds.
+  const servicesChanged = Object.keys(fields).some(isTypeField);
+  const syncedF = t.fields.find(x => x.name === SYNCED_FIELD);
+  if (servicesChanged && syncedF && syncedF.type === 'checkbox') fields[SYNCED_FIELD] = true;
   // "pulse": checkboxes that start an Airtable automation (Confirm Service Change, Regenerate…).
   // They are unticked first, so ticking them always counts as a new change, even if they were stuck on.
   const pulse = [].concat(p.pulse || []).filter(n => fields[n] === true && (t.fields.find(x => x.name === n) || {}).type === 'checkbox');
@@ -1137,8 +1142,152 @@ async function updateBooking(p) {
     if (e.status === 422) throw Object.assign(new Error('Airtable refused the change: ' + e.message), { status: 422 });
     throw e;
   }
-  if (p.quick) return { ok: true };
-  return getBooking(p.id);
+  // A change to the booked services: create / remove the matching Tasks and Events.
+  let sync = null;
+  if (servicesChanged) {
+    try { sync = await syncServices(p.id); }
+    catch (e) { sync = { error: e.message }; }
+  }
+  if (p.quick) return { ok: true, sync };
+  return { ...(await getBooking(p.id)), sync };
+}
+
+// ---- Booked services -> Tasks and Events (runs when the Admin saves a change to "Type of Service 1…6") ----
+// It compares what SHOULD exist (one Task or Event per filled slot) with what DOES exist (the Tasks and
+// Events linked to the booking) and fixes the difference. Saving twice never makes duplicates.
+// New items are filled the same way the Zaps fill them for new bookings.
+const svcList = (env, def) => (process.env[env] || def).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+const TASK_SERVICES = svcList('TASK_SERVICES', 'Pop-Up,Slime Party');
+const EVENT_SERVICES = svcList('EVENT_SERVICES', 'Residency School Day,Residency After School');
+const SLOT_FIELD = process.env.AIRTABLE_SERVICE_SLOT_FIELD || 'Service Slot';
+const SYNCED_FIELD = process.env.AIRTABLE_SERVICES_SYNCED_FIELD || 'Services Synced';
+const EVENT_NAME_FIELD = process.env.AIRTABLE_EVENT_NAME_FIELD || 'Event Name (Manual)';
+const RESIDENCY_CATEGORY = process.env.AIRTABLE_RESIDENCY_CATEGORY || 'Residency';
+const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
+const nrm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
+const kindOf = svc => TASK_SERVICES.includes(nrm(svc)) ? 'task' : EVENT_SERVICES.includes(nrm(svc)) ? 'event' : '';
+// "PS 172K - Residency School Day" -> "residency school day"
+const svcFromName = name => { const t = String(name || ''); const i = t.lastIndexOf(' - '); return nrm(i >= 0 ? t.slice(i + 3) : ''); };
+// Booking fields per slot: "Type of Service 2" and "Service 2 Description No Cost".
+function slotFields(t) {
+  const by = new Map(t.fields.map(f => [nrm(f.name), f]));
+  const out = [];
+  for (let n = 1; n <= 6; n++) {
+    const type = by.get(nrm('Type of Service ' + n)) || (n === 1 ? by.get('type of service') : by.get(nrm(ORD[n] + ' Service')));
+    if (!type) continue;
+    const desc = t.fields.find(f => new RegExp('^\\s*service\\s*\\(?' + n + '\\)?\\s+description\\s+no\\s+cost\\s*$', 'i').test(f.name))
+      || (n === 1 ? t.fields.find(f => /^\s*service\s+description\s+no\s+cost\s*$/i.test(f.name)) : null);
+    out.push({ n, type, desc });
+  }
+  return out;
+}
+const isTypeField = name => /^\s*type of service\s*\(?\d?\)?\s*$/i.test(name) || /^\s*(2nd|3rd|4th|5th|6th) service\s*$/i.test(name) || /^\s*add (2nd|3rd|4th|5th|6th) service\s*$/i.test(name);
+async function recordsByIds(table, ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const formula = 'OR(' + ids.slice(i, i + 50).map(id => `RECORD_ID()='${id}'`).join(',') + ')';
+    out.push(...await listAll(table, 'pageSize=100&filterByFormula=' + encodeURIComponent(formula)));
+  }
+  return out;
+}
+async function writeRecords(table, method, records) {
+  const ids = [];
+  for (let i = 0; i < records.length; i += 10) {
+    const res = await at(api(table), { method, body: JSON.stringify({ records: records.slice(i, i + 10), typecast: true }) });
+    ids.push(...res.records.map(r => r.id));
+  }
+  return ids;
+}
+async function deleteRecords(table, ids) {
+  for (let i = 0; i < ids.length; i += 10)
+    await at(api(table) + '?' + ids.slice(i, i + 10).map(id => 'records%5B%5D=' + id).join('&'), { method: 'DELETE' });
+}
+async function syncServices(bookingId, opts = {}) {
+  const { meta, t } = await bookingsTable();
+  const tasksT = findTable(meta, T_TASKS), eventsT = findTable(meta, T_EVENTS);
+  const shape = await taskShape();
+  const b = await getBooking(bookingId);
+  const v = b.values, warnings = [];
+  const textOf = re => { const f = t.fields.find(x => re.test(x.name)); return f ? String(v[f.name] ?? '').trim() : ''; };
+  const linkName = f => (v[f.name] || []).map(id => b.names[id] || '').filter(Boolean)[0] || '';
+  // What should exist
+  const want = [];
+  for (const s of slotFields(t)) {
+    const svc = s.type.type === 'multipleRecordLinks' ? linkName(s.type) : String(Array.isArray(v[s.type.name]) ? v[s.type.name][0] || '' : v[s.type.name] || '');
+    const kind = kindOf(svc);
+    if (kind) want.push({ n: s.n, kind, svc, key: nrm(svc), desc: s.desc ? String(v[s.desc.name] || '').trim() : '' });
+    if (kind && !s.desc) warnings.push('No "Service ' + s.n + ' Description No Cost" field on Bookings, so Booking Details stays empty for slot ' + s.n + '.');
+  }
+  // What exists (only items that came from a slot: they have a Service Slot, or a name that ends with a known service)
+  const hasF = (tb, name) => !!(tb && tb.fields.find(f => f.name === name));
+  const taskName = shape.primary && hasF(tasksT, TASK_DETAILS) ? TASK_DETAILS : TASK_DETAILS;
+  const taskRecs = b.tasks.length ? await recordsByIds(T_TASKS, b.tasks.map(x => x.id)) : [];
+  const evRecs = b.events.length ? await recordsByIds(T_EVENTS, b.events.map(x => x.id)) : [];
+  const have = [];
+  taskRecs.forEach(r => have.push({ id: r.id, kind: 'task', slot: Number(r.fields[SLOT_FIELD]) || null, key: svcFromName(r.fields[taskName]),
+    name: String(r.fields[taskName] || ''), active: nrm(flat(r.fields['Status'])) !== 'not actual', events: [].concat(r.fields[TASK_EVENTS_LINK] || []) }));
+  // Events made by a Task (Pop-Up days) belong to that Task, not to a slot.
+  evRecs.filter(r => ![].concat(r.fields[EVENT_TASK_LINK] || []).length).forEach(r => have.push({ id: r.id, kind: 'event', slot: Number(r.fields[SLOT_FIELD]) || null,
+    key: svcFromName(r.fields[EVENT_NAME_FIELD]), name: String(r.fields[EVENT_NAME_FIELD] || ''), active: nrm(flat(r.fields['Status'])) !== 'inactive',
+    users: Number(r.fields['Track Users Count']) || 0 }));
+  const pool = have.filter(h => h.active), matched = new Map(), used = new Set();
+  const take = (d, h) => { matched.set(d, h); used.add(h.id); };
+  want.forEach(d => { const h = pool.find(x => !used.has(x.id) && x.kind === d.kind && x.slot === d.n && x.key === d.key); if (h) take(d, h); });
+  want.forEach(d => { if (matched.has(d)) return; const h = pool.find(x => !used.has(x.id) && x.kind === d.kind && !x.slot && x.key === d.key); if (h) take(d, h); });
+  const known = k => (k === 'task' ? TASK_SERVICES : EVENT_SERVICES);
+  const stale = pool.filter(h => !used.has(h.id) && (h.slot || known(h.kind).includes(h.key)));
+  // New items, filled like the Zaps do
+  const org = textOf(/^organization name/i) || linkName(t.fields.find(f => /school name/i.test(f.name) && f.type === 'multipleRecordLinks') || { name: '' });
+  const school = String(v['School Name'] ?? '').trim() || org;
+  const addr = textOf(/^\s*school address\s*$/i), subway = textOf(/^\s*nearest subway\s*$/i);
+  const schoolPhone = textOf(/^\s*school phone\s*$/i);
+  const only = (tb, fields) => { const out = {}; for (const [k, x] of Object.entries(fields)) { if (x === '' || x === null || x === undefined) continue; if (hasF(tb, k)) out[k] = x; } return out; };
+  const catValue = ['multipleSelects', 'multipleRecordLinks'].includes(shape.categoryType) ? [RESIDENCY_CATEGORY] : RESIDENCY_CATEGORY;
+  const createTasks = [], createEvents = [], plan = { created: [], kept: [], removed: [], deactivated: [], warnings };
+  want.forEach(d => {
+    const h = matched.get(d);
+    if (h) { plan.kept.push({ kind: d.kind, slot: d.n, name: h.name }); return; }
+    const name = (org ? org + ' - ' : '') + d.svc;
+    plan.created.push({ kind: d.kind, slot: d.n, name });
+    if (d.kind === 'task') createTasks.push({ fields: only(tasksT, { [TASK_DETAILS]: name, 'Booking Details': d.desc, [shape.booking]: [bookingId], 'Status': 'Actual',
+      'School Name (Manual)': school, 'School Address (Manual)': addr, 'School Phone (Manual)': schoolPhone, 'Nearest Subway (Manual)': subway, [SLOT_FIELD]: d.n }) });
+    else createEvents.push({ fields: only(eventsT, { 'Summarized Text': d.desc ? 'Booking Details: ' + d.desc : '', 'Booking Details': d.desc, 'Category': catValue,
+      [EVENT_NAME_FIELD]: name, 'School Name (Manual)': school, 'School Phone (Manual)': schoolPhone, 'School Address (Manual)': addr, 'Nearest Subway (Manual)': subway,
+      [EVENT_BOOKING_LINK]: [bookingId], [SLOT_FIELD]: d.n }) });
+  });
+  // Old items: delete if nobody signed up and no staff; otherwise Not Actual (Task) / Inactive (Event).
+  const staleEvents = stale.filter(h => h.kind === 'event'), staleTasks = stale.filter(h => h.kind === 'task');
+  const taskEvents = staleTasks.length ? await eventsByIds([...new Set(staleTasks.flatMap(h => h.events))]) : [];
+  const staffOf = stale.length ? await getAssignments([...staleEvents.map(h => h.id), ...taskEvents.map(e => e.id)]).catch(() => ({})) : {};
+  const busy = (id, users) => users > 0 || (staffOf[id] || []).length > 0;
+  const delEvents = [], delTasks = [], offEvents = [], offTasks = [];
+  staleEvents.forEach(h => { if (busy(h.id, h.users)) { offEvents.push(h); plan.deactivated.push({ kind: 'event', name: h.name, why: 'people signed up or staff assigned' }); } else { delEvents.push(h.id); plan.removed.push({ kind: 'event', name: h.name }); } });
+  staleTasks.forEach(h => {
+    const evs = taskEvents.filter(e => h.events.includes(e.id));
+    if (evs.some(e => busy(e.id, e.users))) { offTasks.push(h); plan.deactivated.push({ kind: 'task', name: h.name, why: 'people signed up or staff assigned on its days' }); }
+    else { delTasks.push(h.id); delEvents.push(...evs.map(e => e.id)); plan.removed.push({ kind: 'task', name: h.name, days: evs.length }); }
+  });
+  // Service Slot for matched items that don't have it yet (made by the Zaps before this field existed)
+  const backfill = [...matched.entries()].filter(([d, h]) => !h.slot).map(([d, h]) => ({ d, h }));
+  if (opts.dryRun) return plan;
+  if (!hasF(tasksT, SLOT_FIELD) || !hasF(eventsT, SLOT_FIELD)) warnings.push('Add a number field "' + SLOT_FIELD + '" to Tasks and Events, so each item remembers its service slot.');
+  try {
+    await writeRecords(T_TASKS, 'POST', createTasks.filter(r => Object.keys(r.fields).length));
+    await writeRecords(T_EVENTS, 'POST', createEvents.filter(r => Object.keys(r.fields).length));
+    await writeRecords(T_TASKS, 'PATCH', offTasks.map(h => ({ id: h.id, fields: { 'Status': 'Not Actual' } })));
+    await writeRecords(T_EVENTS, 'PATCH', offEvents.map(h => ({ id: h.id, fields: { 'Status': 'Inactive' } })));
+    await deleteRecords(T_EVENTS, [...new Set(delEvents)]);
+    await deleteRecords(T_TASKS, delTasks);
+    if (hasF(tasksT, SLOT_FIELD)) await writeRecords(T_TASKS, 'PATCH', backfill.filter(x => x.h.kind === 'task').map(x => ({ id: x.h.id, fields: { [SLOT_FIELD]: x.d.n } })));
+    if (hasF(eventsT, SLOT_FIELD)) await writeRecords(T_EVENTS, 'PATCH', backfill.filter(x => x.h.kind === 'event').map(x => ({ id: x.h.id, fields: { [SLOT_FIELD]: x.d.n } })));
+    // "Services Synced" is ticked by the save itself (updateBooking). A manual run (booking-sync) ticks it here.
+    if (opts.markSynced && hasF(t, SYNCED_FIELD) && (t.fields.find(f => f.name === SYNCED_FIELD) || {}).type === 'checkbox' && v[SYNCED_FIELD] !== true)
+      await at(api(t.id) + '/' + bookingId, { method: 'PATCH', body: JSON.stringify({ fields: { [SYNCED_FIELD]: true } }) });
+  } catch (e) {
+    if (e.status === 422) throw Object.assign(new Error('Services were saved, but Airtable refused a Task/Event change: ' + e.message), { status: 422 });
+    throw e;
+  }
+  return plan;
 }
 
 // ---- Sign-in check: answers 401 unless the request has a valid session cookie (set by auth.js) ----
@@ -1208,6 +1357,11 @@ exports.handler = async (event) => {
     if (event.httpMethod === 'GET' && resource === 'link-options') {
       const qp = event.queryStringParameters || {};
       return { statusCode: 200, headers, body: JSON.stringify(await getLinkOptions(qp.field, qp.q)) };
+    }
+    // Run the services sync by hand (dryRun: true only shows what it would do).
+    if (event.httpMethod === 'POST' && resource === 'booking-sync') {
+      const b = JSON.parse(event.body || '{}');
+      return { statusCode: 200, headers, body: JSON.stringify(await syncServices(b.id, { dryRun: !!b.dryRun, markSynced: true })) };
     }
     if (event.httpMethod === 'PATCH' && resource === 'booking')
       return { statusCode: 200, headers, body: JSON.stringify(await updateBooking(JSON.parse(event.body || '{}'))) };
