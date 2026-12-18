@@ -197,6 +197,15 @@
   .mini { display:flex; flex-direction:column; gap:4px; }
   .mini > label { font-size:12px; font-weight:700; color:#475569; }
   .mini .inp { padding:8px 10px; }
+  .sync-note { position:relative; border:1px solid #C9F7F3; background:#F0FDFC; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:13.5px; }
+  .sync-note.err { border-color:#FECACA; background:#FEF2F2; display:flex; flex-direction:column; gap:4px; }
+  .sync-note ul { margin:8px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:6px; }
+  .sync-note li { display:block; line-height:1.6; }
+  .sync-note li i { color:#64748B; font-style:normal; }
+  .sync-note [data-sync-close] { position:absolute; top:8px; right:10px; }
+  .sn-tag { display:inline-block; margin-right:8px; font-size:11px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; border-radius:4px; padding:2px 6px; flex:none; }
+  .sn-tag.new { background:#C9F7F3; color:#08605C; } .sn-tag.del { background:#F1F5F9; color:#475569; }
+  .sn-tag.off { background:#FEF3C7; color:#92400E; } .sn-tag.warn { background:#FFF7ED; color:#9A3412; }
   .gs-list { border:1px solid #E2E8F0; border-radius:8px; margin-bottom:12px; }
   .gs-row { display:grid; grid-template-columns:minmax(200px,1.3fr) minmax(140px,1fr) minmax(150px,1fr) 110px 32px; gap:16px; align-items:end; padding:14px 16px; }
   .gs-row + .gs-row { border-top:1px solid #F1F5F9; }
@@ -435,7 +444,7 @@ async function boot() {
   renderList(); if (state.id) openBooking(state.id); else renderDetail();
 }
 async function openBooking(id) {
-  state.id = id; state.loading = true; state.picking = ''; state.open = {}; state.added = {}; state.ask = ''; state.schoolPick = false; state.schoolQ = ''; state.schoolRes = []; state.job = null; state.confirm = true; clearTimeout(state.jobTimer);
+  state.id = id; state.loading = true; state.picking = ''; state.open = {}; state.added = {}; state.ask = ''; state.syncNote = null; state.schoolPick = false; state.schoolQ = ''; state.schoolRes = []; state.job = null; state.confirm = true; clearTimeout(state.jobTimer);
   history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(id));
   renderList(); renderDetail();
   try {
@@ -860,7 +869,7 @@ function generalHTML() {
   const R = state.roles; if (!R.gen.length) return '';
   const rows = R.gen.filter(slotUsed), free = R.gen.find(s => !slotUsed(s));
   const right = '<span class="hchip">' + rows.length + ' of ' + R.gen.length + ' used</span><span class="money-chip" data-grand="g">' + money(genTotal()) + '</span>';
-  let body = '';
+  let body = syncNoteHTML();
   // Every row uses the same 5 columns: Service type | field 1 | field 2 | Total | remove. Each cell has its label on top, so all inputs line up.
   const cell = (label, forId, inner, title) => '<div class="gs-cell"><' + (forId ? 'label for="' + forId + '"' : 'span') + ' class="gs-lbl"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</' + (forId ? 'label' : 'span') + '>' + inner + '</div>';
   if (rows.length) body += '<div class="gs-list">';
@@ -889,6 +898,29 @@ function generalHTML() {
     '<span class="grand"><span class="cap">General total</span><span data-grand="g2">' + money(genTotal()) + '</span></span></div>' +
     '<div style="font-size:12px;color:#64748B;margin-top:8px">Only the fields the chosen service needs are shown, as in the booking form. Totals come from Airtable’s Total Price fields; “est.” means it’s worked out here until you save.</div>';
   return blockHTML('general', 'General Services', rows.length ? 'Type of Service 1 to ' + R.gen.length : 'None booked', right, body);
+}
+
+// ---------- What the save did to Tasks and Events ----------
+const KIND = { task: 'Task', event: 'Event' };
+function syncSummary(x) {
+  if (!x) return '';
+  if (x.error) return 'Services saved, but Tasks/Events were not updated: ' + x.error;
+  const parts = [];
+  if (x.created.length) parts.push(x.created.length + ' created');
+  if (x.removed.length) parts.push(x.removed.length + ' removed');
+  if (x.deactivated.length) parts.push(x.deactivated.length + ' set inactive');
+  return parts.length ? 'Tasks & Events: ' + parts.join(', ') : '';
+}
+function syncNoteHTML() {
+  const x = state.syncNote; if (!x) return '';
+  if (x.error) return '<div class="sync-note err"><b>Services were saved, but Tasks and Events were not updated.</b><span>' + esc(x.error) + '</span></div>';
+  const li = [];
+  x.created.forEach(c => li.push('<li><span class="sn-tag new">Created</span>' + KIND[c.kind] + ' “' + esc(c.name) + '” <i>(Service ' + c.slot + ')</i></li>'));
+  x.removed.forEach(c => li.push('<li><span class="sn-tag del">Removed</span>' + KIND[c.kind] + ' “' + esc(c.name) + '”' + (c.days ? ' and its ' + c.days + (c.days === 1 ? ' day' : ' days') : '') + '</li>'));
+  x.deactivated.forEach(c => li.push('<li><span class="sn-tag off">' + (c.kind === 'task' ? 'Not Actual' : 'Inactive') + '</span>' + KIND[c.kind] + ' “' + esc(c.name) + '”: kept because ' + esc(c.why) + '. Tell the people who signed up.</li>'));
+  (x.warnings || []).forEach(w => li.push('<li><span class="sn-tag warn">Note</span>' + esc(w) + '</li>'));
+  if (!li.length) return '';
+  return '<div class="sync-note"><b>Tasks &amp; Events updated after your save</b><ul>' + li.join('') + '</ul><button type="button" class="f-clear" data-sync-close>Hide</button></div>';
 }
 
 // ---------- The booking ----------
@@ -1028,6 +1060,7 @@ function wire(box) {
     sq.onkeydown = e => { if (e.key === 'Escape') { state.schoolPick = false; renderBlock('school'); } };
     drawSchoolRes();
   }
+  box.querySelectorAll('[data-sync-close]').forEach(b => b.onclick = () => { state.syncNote = null; renderBlock('general'); });
   // Generated docs: ask first, then tick the Regenerate box (or open the button's link) and watch for the new file.
   box.querySelectorAll('[data-regen]').forEach(b => b.onclick = () => { state.ask = b.dataset.regen; renderBlock('docs'); const y = document.querySelector('[data-regen-go]'); if (y) y.focus(); });
   box.querySelectorAll('[data-regen-cancel]').forEach(b => b.onclick = () => { const k = state.ask; state.ask = ''; renderBlock('docs'); const n = document.querySelector('[data-regen="' + k + '"]'); if (n) n.focus(); });
@@ -1087,11 +1120,13 @@ async function save() {
   state.busy = true; renderBar();
   try {
     state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields, pulse: targets.map(f => f.name).concat(R.quote.send && fields[R.quote.send.name] === true ? [R.quote.send.name] : []) }) });
+    state.syncNote = state.rec.sync || null; delete state.rec.sync;
     state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.confirm = true;
     const b = state.list.find(x => x.id === state.id); if (b && state.rec.values[state.schema.primary]) b.name = state.rec.values[state.schema.primary];
     toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved' + (regen ? (jobKind === 'both' ? '. Regenerating Work Order & SOW…' : jobKind === 'wo' ? '. Regenerating the Work Order…' : '. Regenerating the SOW…') : '')); renderList();
     state.busy = false; renderDetail();
     if (regen) startJob(jobKind, snap);
+    if (state.syncNote) { const n = syncSummary(state.syncNote); if (n) toast(n); }
   } catch (err) { toast('Could not save: ' + err.message); state.busy = false; renderBar(); }
 }
 
