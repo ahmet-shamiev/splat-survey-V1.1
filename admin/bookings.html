@@ -559,7 +559,7 @@ function buildRoles() {
   R.confirm = find(/confirm service change/i);
   // Generated docs
   R.wo = { file: find(/^(work order|wo)( pdf| file)?$/i), ver: find(/^(wo|work order) version$/i), regen: find(/^\s*re-?generate\s+(the\s+)?(wo|work\s*order)\s*\??\s*$/i, x => x.type === 'checkbox') || find(/re-?generate.*(\bwo\b|work\s*order)/i, x => x.type === 'checkbox') || find(/^\s*re-?generate\s+(wo|work\s*order)/i), open: find(/^open (wo|work order) doc/i) };
-  R.sow = { file: find(/^sow( pdf| file)?$/i), ver: find(/^sow version$/i), regen: find(/^(re)?generate sow$/i), open: find(/^open sow doc/i) };
+  R.sow = { file: find(/^sow( pdf| file)?$/i), ver: find(/^sow version$/i), regen: find(/^\s*(re-?)?generate\s+(the\s+)?sow\s*\??\s*$/i, x => x.type === 'checkbox') || find(/re-?generate.*\bsow\b/i, x => x.type === 'checkbox') || find(/^\s*(re-?)?generate\s+sow/i), open: find(/^open sow doc/i) };
   // School details
   R.school = find(/school name/i, x => x.type === 'multipleRecordLinks') || find(/organi[sz]ation/i, x => x.type === 'multipleRecordLinks');
   // Contact: only these fields are shown. The additional contact fields show when "Additional Contact?" is ticked.
@@ -718,7 +718,7 @@ function docsHTML() {
   if (!kinds.length) return '';
   const infos = kinds.map(k => docInfo(R[k]));
   const chips = kinds.map((k, i) => { const info = infos[i]; return '<span class="hchip">' + (k === 'wo' ? 'Work Order' : 'SOW') + ' <span class="ver' + (info.made ? '' : ' none') + '">' + (info.ver ? 'v' + info.ver : info.made ? 'ready' : 'not made') + '</span>' +
-    (info.openUrl ? '<a href="' + esc(info.openUrl) + '" target="_blank" rel="noopener" title="' + (k === 'wo' ? 'Open WO Doc' : 'Open SOW Doc') + '" aria-label="' + (k === 'wo' ? 'Open WO Doc' : 'Open SOW Doc') + '" style="display:flex;color:#0B7A75;padding:2px">' + ICON.ext + '</a>' : '') + '</span>'; }).join('');
+'</span>'; }).join('');
   const ready = infos.filter(x => x.made).length;
   const hint = state.job ? '<span style="color:#08605C;font-weight:700">Updating ' + (state.job.kind === 'wo' ? 'the Work Order' : state.job.kind === 'sow' ? 'the SOW' : 'Work Order & SOW') + '…</span>'
     : ready + ' of ' + kinds.length + ' ready · click to ' + (isOpen('docs') ? 'close' : 'open');
@@ -874,7 +874,7 @@ function generalHTML() {
         const f = s.fields[k];
         if (!f) { fields += cell(SVC_LABELS[k], '', '<span class="hint gs-note" title="No field named ' + esc(SVC_BASES[k]) + ' for this slot">No field in Airtable</span>'); return; }
         if (k === 'supervision' && f.type === 'checkbox' && !f.readOnly)
-          fields += cell('Extended supervision', fid(f.name), '<span class="sup' + (val(f) ? ' on' : '') + (isChanged(f.name) ? ' chg' : '') + '"><input type="checkbox" id="' + fid(f.name) + '" data-f="' + esc(f.name) + '"' + (val(f) ? ' checked' : '') + '>' + (val(f) ? 'Required' : 'Not required') + '</span>', f.name);
+          fields += cell('Extended supervision', fid(f.name), '<span class="sup' + (val(f) ? ' on' : '') + (isChanged(f.name) ? ' chg' : '') + '"><input type="checkbox" id="' + fid(f.name) + '" data-f="' + esc(f.name) + '"' + (val(f) ? ' checked' : '') + '>Required</span>', f.name);
         else fields += cell(SVC_LABELS[k], fid(f.name), controlHTML(f), f.name);
       });
       if (need.length < 2) fields += '<div class="gs-cell"></div>';
@@ -933,7 +933,7 @@ function renderBar() {
     why = 'Work Order can’t regenerate from here: ' + (d(R.wo.regen) || 'no “Regenerate Work Order” checkbox found') + '. It needs to be a checkbox.';
   }
   mount.innerHTML = '<div class="savebar" role="region" aria-label="Unsaved changes"><span style="font-size:13px"><b>' + ch.length + ' unsaved change' + (ch.length === 1 ? '' : 's') + '</b> · ' + esc(ch.slice(0, 3).join(', ')) + (ch.length > 3 ? '…' : '') + '</span>' +
-    (showConfirm ? '<span class="sb-confirm" title="Ticks ' + esc(targets.map(f => '“' + f.name + '”').join(' and ')) + ' in Airtable">' + ICON.regen + (state.roles.wo.regen && targets.includes(state.roles.wo.regen) ? 'Work Order regenerates after saving' : 'Work Order &amp; SOW update after saving') + '</span>' : '') +
+    (showConfirm ? '<span class="sb-confirm" title="Ticks ' + esc(targets.map(f => '“' + f.name + '”').join(' and ')) + ' in Airtable">' + ICON.regen + (targets.length === 2 ? 'Work Order &amp; SOW regenerate after saving' : targets[0] === state.roles.wo.regen ? 'Work Order regenerates after saving' : 'SOW regenerates after saving') + '</span>' : '') +
     (why ? '<span style="font-size:12.5px;color:#FDE68A">' + esc(why) + '</span>' : '') + '<span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn-ghost" id="discard">Discard</button><button type="button" class="btn-aqua sm" id="save"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save to Airtable') + '</button></span></div>';
   document.getElementById('discard').onclick = () => { state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.schoolPick = false; renderDetail(); };
   document.getElementById('save').onclick = save;
@@ -1071,7 +1071,7 @@ async function pollDocs() {
 // The checkboxes ticked when services change and the Admin keeps "Regenerate … after saving" ticked.
 function regenTargets() {
   const R = state.roles, ok = f => f && f.type === 'checkbox' && !f.readOnly;
-  return [R.wo.regen].filter(ok); // only "Regenerate Work Order"; "Confirm Service Change" is no longer ticked
+  return [R.wo.regen, R.sow.regen].filter(ok); // only "Regenerate Work Order"; "Confirm Service Change" is no longer ticked
 }
 async function save() {
   const names = changedNames(); if (!names.length || state.busy) return;
@@ -1081,16 +1081,17 @@ async function save() {
   // Any change in Non-General or General Services ticks "Regenerate Work Order" in the same save.
   const targets = priceChanged() ? regenTargets() : [], regen = targets.length > 0;
   targets.forEach(f => { fields[f.name] = true; });
-  const woRegen = R.wo.regen && targets.includes(R.wo.regen);
+  const woRegen = R.wo.regen && targets.includes(R.wo.regen), sowRegen = R.sow.regen && targets.includes(R.sow.regen);
+  const jobKind = woRegen && sowRegen ? 'both' : woRegen ? 'wo' : 'sow';
   const snap = docsSnapshot();
   state.busy = true; renderBar();
   try {
     state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields, pulse: targets.map(f => f.name).concat(R.quote.send && fields[R.quote.send.name] === true ? [R.quote.send.name] : []) }) });
     state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.confirm = true;
     const b = state.list.find(x => x.id === state.id); if (b && state.rec.values[state.schema.primary]) b.name = state.rec.values[state.schema.primary];
-    toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved' + (regen ? (woRegen ? '. Regenerating the Work Order…' : '. Updating Work Order & SOW…') : '')); renderList();
+    toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved' + (regen ? (jobKind === 'both' ? '. Regenerating Work Order & SOW…' : jobKind === 'wo' ? '. Regenerating the Work Order…' : '. Regenerating the SOW…') : '')); renderList();
     state.busy = false; renderDetail();
-    if (regen) startJob(woRegen ? 'wo' : 'both', snap);
+    if (regen) startJob(jobKind, snap);
   } catch (err) { toast('Could not save: ' + err.message); state.busy = false; renderBar(); }
 }
 
