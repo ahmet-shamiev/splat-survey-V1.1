@@ -925,10 +925,16 @@ function renderBar() {
   const mount = document.getElementById('savebar-mount');
   const ch = state.rec ? changedNames() : [];
   if (!ch.length) { mount.innerHTML = ''; return; }
-  const showConfirm = state.roles.confirm && priceChanged();
+  const targets = regenTargets(), showConfirm = targets.length && priceChanged();
+  // If services changed but no checkbox can start the Work Order, say why (wrong field type or name).
+  let why = '';
+  if (!targets.length && priceChanged()) {
+    const R = state.roles, d = f => f ? '“' + f.name + '” is a ' + f.type + ' field' : '';
+    why = 'Work Order can’t regenerate from here: ' + ([d(R.wo.regen), d(R.confirm)].filter(Boolean).join(', ') || 'no “Regenerate Work Order” checkbox found') + '. It needs to be a checkbox.';
+  }
   mount.innerHTML = '<div class="savebar" role="region" aria-label="Unsaved changes"><span style="font-size:13px"><b>' + ch.length + ' unsaved change' + (ch.length === 1 ? '' : 's') + '</b> · ' + esc(ch.slice(0, 3).join(', ')) + (ch.length > 3 ? '…' : '') + '</span>' +
-    (showConfirm ? '<label class="sb-confirm" title="Ticks “' + esc(state.roles.confirm.name) + '” in Airtable"><input type="checkbox" id="sb-confirm"' + (state.confirm ? ' checked' : '') + '>Update Work Order &amp; SOW after saving</label>' : '') +
-    '<span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn-ghost" id="discard">Discard</button><button type="button" class="btn-aqua sm" id="save"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save to Airtable') + '</button></span></div>';
+    (showConfirm ? '<label class="sb-confirm" title="Ticks ' + esc(targets.map(f => '“' + f.name + '”').join(' and ')) + ' in Airtable"><input type="checkbox" id="sb-confirm"' + (state.confirm ? ' checked' : '') + '>' + (state.roles.wo.regen && targets.includes(state.roles.wo.regen) ? 'Regenerate Work Order after saving' : 'Update Work Order &amp; SOW after saving') + '</label>' : '') +
+    (why ? '<span style="font-size:12.5px;color:#FDE68A">' + esc(why) + '</span>' : '') + '<span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn-ghost" id="discard">Discard</button><button type="button" class="btn-aqua sm" id="save"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save to Airtable') + '</button></span></div>';
   const c = document.getElementById('sb-confirm'); if (c) c.onchange = () => { state.confirm = c.checked; };
   document.getElementById('discard').onclick = () => { state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.schoolPick = false; renderDetail(); };
   document.getElementById('save').onclick = save;
@@ -1063,21 +1069,28 @@ async function pollDocs() {
   } catch (_) {}
   if (state.job === job) state.jobTimer = setTimeout(pollDocs, 6000);
 }
+// The checkboxes ticked when services change and the Admin keeps "Regenerate … after saving" ticked.
+function regenTargets() {
+  const R = state.roles, ok = f => f && f.type === 'checkbox' && !f.readOnly;
+  return [R.confirm, R.wo.regen].filter(ok);
+}
 async function save() {
   const names = changedNames(); if (!names.length || state.busy) return;
   if (state.preview) { toast('Saving is disabled in preview mode.'); return; }
   const R = state.roles, fields = {}; names.forEach(n => { fields[n] = state.vals[n]; });
-  const regen = R.confirm && !R.confirm.readOnly && priceChanged() && state.confirm;
-  if (regen) fields[R.confirm.name] = true;
+  // Service changes: tick "Confirm Service Change" and "Regenerate Work Order" (if the Admin keeps the box ticked).
+  const targets = priceChanged() && state.confirm ? regenTargets() : [], regen = targets.length > 0;
+  targets.forEach(f => { fields[f.name] = true; });
+  const woRegen = R.wo.regen && targets.includes(R.wo.regen);
   const snap = docsSnapshot();
   state.busy = true; renderBar();
   try {
-    state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields, pulse: (regen ? [R.confirm.name] : []).concat(R.quote.send && fields[R.quote.send.name] === true ? [R.quote.send.name] : []) }) });
+    state.rec = await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields, pulse: targets.map(f => f.name).concat(R.quote.send && fields[R.quote.send.name] === true ? [R.quote.send.name] : []) }) });
     state.vals = JSON.parse(JSON.stringify(state.rec.values)); state.added = {}; state.confirm = true;
     const b = state.list.find(x => x.id === state.id); if (b && state.rec.values[state.schema.primary]) b.name = state.rec.values[state.schema.primary];
-    toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved' + (regen ? '. Updating Work Order & SOW…' : '')); renderList();
+    toast(names.length + ' field' + (names.length === 1 ? '' : 's') + ' saved' + (regen ? (woRegen ? '. Regenerating the Work Order…' : '. Updating Work Order & SOW…') : '')); renderList();
     state.busy = false; renderDetail();
-    if (regen) startJob('both', snap);
+    if (regen) startJob(woRegen ? 'wo' : 'both', snap);
   } catch (err) { toast('Could not save: ' + err.message); state.busy = false; renderBar(); }
 }
 
