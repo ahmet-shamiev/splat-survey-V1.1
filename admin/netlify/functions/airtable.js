@@ -1157,7 +1157,7 @@ async function updateBooking(p) {
 // Events linked to the booking) and fixes the difference. Saving twice never makes duplicates.
 // New items are filled the same way the Zaps fill them for new bookings.
 const svcList = (env, def) => (process.env[env] || def).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-const TASK_SERVICES = svcList('TASK_SERVICES', 'Pop-Up,Slime Party');
+const TASK_SERVICES = svcList('TASK_SERVICES', 'Pop-Up,Slime Party,Slime Kit');
 const EVENT_SERVICES = svcList('EVENT_SERVICES', 'Residency School Day,Residency After School');
 const SLOT_FIELD = process.env.AIRTABLE_SERVICE_SLOT_FIELD || 'Service Slot';
 const SYNCED_FIELD = process.env.AIRTABLE_SERVICES_SYNCED_FIELD || 'Services Synced';
@@ -1175,8 +1175,11 @@ function slotFields(t) {
   for (let n = 1; n <= 6; n++) {
     const type = by.get(nrm('Type of Service ' + n)) || (n === 1 ? by.get('type of service') : by.get(nrm(ORD[n] + ' Service')));
     if (!type) continue;
-    const desc = t.fields.find(f => new RegExp('^\\s*service\\s*\\(?' + n + '\\)?\\s+description\\s+no\\s+cost\\s*$', 'i').test(f.name))
-      || (n === 1 ? t.fields.find(f => /^\s*service\s+description\s+no\s+cost\s*$/i.test(f.name)) : null);
+    // Any field with "description" and "no cost" in its name, for this slot: "Service 2 Description No Cost",
+    // "Description No Cost (2)", "Service Description No Cost (2nd Service)"… A name with no number is slot 1.
+    const descs = t.fields.filter(f => /description/i.test(f.name) && /no\s*-?\s*cost/i.test(f.name));
+    const slotOf = name => { const m = name.match(/\b([1-6])(st|nd|rd|th)?\b/); return m ? Number(m[1]) : 1; };
+    const desc = descs.find(f => slotOf(f.name) === n) || null;
     out.push({ n, type, desc });
   }
   return out;
@@ -1216,7 +1219,7 @@ async function syncServices(bookingId, opts = {}) {
     const svc = s.type.type === 'multipleRecordLinks' ? linkName(s.type) : String(Array.isArray(v[s.type.name]) ? v[s.type.name][0] || '' : v[s.type.name] || '');
     const kind = kindOf(svc);
     if (kind) want.push({ n: s.n, kind, svc, key: nrm(svc), desc: s.desc ? String(v[s.desc.name] || '').trim() : '' });
-    if (kind && !s.desc) warnings.push('No "Service ' + s.n + ' Description No Cost" field on Bookings, so Booking Details stays empty for slot ' + s.n + '.');
+    if (kind && !s.desc) console.warn('services sync: no "Description No Cost" field found for slot ' + s.n);
   }
   // What exists (only items that came from a slot: they have a Service Slot, or a name that ends with a known service)
   const hasF = (tb, name) => !!(tb && tb.fields.find(f => f.name === name));
@@ -1270,7 +1273,7 @@ async function syncServices(bookingId, opts = {}) {
   // Service Slot for matched items that don't have it yet (made by the Zaps before this field existed)
   const backfill = [...matched.entries()].filter(([d, h]) => !h.slot).map(([d, h]) => ({ d, h }));
   if (opts.dryRun) return plan;
-  if (!hasF(tasksT, SLOT_FIELD) || !hasF(eventsT, SLOT_FIELD)) warnings.push('Add a number field "' + SLOT_FIELD + '" to Tasks and Events, so each item remembers its service slot.');
+  if (!hasF(tasksT, SLOT_FIELD) || !hasF(eventsT, SLOT_FIELD)) console.warn('services sync: add a number field "' + SLOT_FIELD + '" to Tasks and Events');
   try {
     await writeRecords(T_TASKS, 'POST', createTasks.filter(r => Object.keys(r.fields).length));
     await writeRecords(T_EVENTS, 'POST', createEvents.filter(r => Object.keys(r.fields).length));
