@@ -49,6 +49,32 @@
   .chip.new { background:#e7f6ec; color:#1f6b3a; }
   .chip button { cursor:pointer; border:none; background:rgba(0,0,0,0.06); color:inherit; width:20px; height:20px; border-radius:50%; font-size:13px; line-height:1; }
   .chip.off { background:#f7eded; color:#a05252; text-decoration:line-through; }
+  /* Event days in Task details */
+  .ed-chip { display:inline-flex; align-items:center; gap:8px; border:1px solid #E2E8F0; border-radius:6px; padding:5px 6px 5px 10px; font-size:13px; font-weight:700; background:#fff; }
+  .ed-chip .d { font-family:'JetBrains Mono',monospace; font-size:12.5px; }
+  .ed-chip .m { font-size:11.5px; font-weight:700; color:#94A3B8; }
+  .ed-chip.new { border-color:#0B7A75; background:#E9FDFC; } .ed-chip.new .m { color:#0B7A75; }
+  .ed-chip.out { background:#F8FAFC; color:#94A3B8; } .ed-chip.out .d { text-decoration:line-through; }
+  .ed-chip .su { color:#B45309; }
+  .ed-chip button { cursor:pointer; width:22px; height:22px; border:none; background:transparent; border-radius:4px; color:#94A3B8; font-size:15px; line-height:1; }
+  .ed-chip button:hover { background:#FEF2F2; color:#B91C1C; }
+  .ed-wrap { display:grid; grid-template-columns:300px minmax(0,1fr); gap:20px; align-items:start; }
+  .ed-cal { border:1px solid #E2E8F0; border-radius:8px; padding:10px; background:#fff; }
+  .ed-cal .hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-weight:800; font-size:14px; }
+  .ed-cal .nav { cursor:pointer; width:30px; height:30px; border:none; background:transparent; border-radius:4px; color:#475569; font-size:17px; }
+  .ed-cal .nav:hover { background:#F1F5F9; }
+  .ed-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .ed-wd { font-size:11px; font-weight:700; color:#94A3B8; text-align:center; padding-bottom:4px; }
+  .ed-day { cursor:pointer; height:36px; border:1px solid transparent; border-radius:6px; background:#fff; font-family:'JetBrains Mono',monospace; font-size:12.5px; color:#0F172A; position:relative; padding:0; }
+  .ed-day:hover { background:#F1F5F9; }
+  .ed-day.other { opacity:0.35; }
+  .ed-day.past { color:#CBD5E1; cursor:default; } .ed-day.past:hover { background:#fff; }
+  .ed-day.on { background:#0B7A75; color:#fff; font-weight:700; }
+  .ed-day.add { border-color:#21EDE3; }
+  .ed-day i { position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#F59E0B; }
+  .ed-plan { border:1px solid #C9F7F3; background:#F0FDFC; border-radius:6px; padding:10px 12px; font-size:13px; line-height:1.55; }
+  .ed-plan.warn { border-color:#FDE68A; background:#FFFBEB; }
+  @media (max-width: 760px) { .ed-wrap { grid-template-columns:minmax(0,1fr); } }
   .grid2 { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; }
   .md { font-size:14px; line-height:1.55; color:#0F172A; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:12px 14px; max-height:340px; overflow:auto; }
   .md p { margin:0 0 10px; } .md p:last-child { margin-bottom:0; }
@@ -332,16 +358,16 @@ function render() {
       '</div></div>';
   }).join('');
   list.querySelectorAll('[data-toggle]').forEach(a => a.onclick = e => { e.preventDefault(); const id = a.dataset.toggle; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); });
-  list.querySelectorAll('[data-schedule]').forEach(b => b.onclick = () => openSchedule(state.tasks.find(t => t.id === b.dataset.schedule)));
+  list.querySelectorAll('[data-schedule]').forEach(b => b.onclick = () => openDetails(state.tasks.find(t => t.id === b.dataset.schedule), { editDays: true }));
   list.querySelectorAll('[data-details]').forEach(b => b.onclick = () => openDetails(state.tasks.find(t => t.id === b.dataset.details)));
   // Remove one day: opens Edit days without it, the admin confirms with Save.
   list.querySelectorAll('[data-rmday]').forEach(b => b.onclick = () => {
     const [id, day] = b.dataset.rmday.split('|'), t = state.tasks.find(x => x.id === id);
-    openSchedule(t, activeDays(t).map(e => e.date).filter(d => d && d !== day));
+    openDetails(t, { editDays: true, dates: activeDays(t).map(e => e.date).filter(d => d && d !== day) });
   });
   list.querySelectorAll('[data-sync]').forEach(b => b.onclick = () => {
     const [how, id] = b.dataset.sync.split('|'), t = state.tasks.find(x => x.id === id);
-    openSchedule(t, how === 'task' ? (t.taskDates || []) : null);
+    openDetails(t, { editDays: true, dates: how === 'task' ? (t.taskDates || []) : null });
   });
 }
 
@@ -482,11 +508,76 @@ function renderMarkdown(src) {
 }
 
 // ---------- Task details pop-up: the Airtable Task fields, editable here ----------
-function openDetails(task) {
+// opts: { editDays: open the calendar right away, dates: the days to start with (null = the task's own) }
+function openDetails(task, opts = {}) {
+  const days = activeDays(task), first = days[0] || {};
+  const had = [...new Set(days.map(e => e.date).filter(Boolean))].sort();
+  const start = (opts.dates || had)[0] || todayISO();
   state.modal = { kind: 'details', task, busy: false, gen: false, err: '', descEdit: false,
     notes: task.notes || '', prompt: task.prompt || '', desc: task.desc || '',
-    glance: (task.glanceIds && task.glanceIds[0]) || task.glance || '' };
+    glance: (task.glanceIds && task.glanceIds[0]) || task.glance || '',
+    // Event days: the chosen days, compared with the saved ones (had) when you save.
+    ed: { editing: !!opts.editDays, had, dates: new Set(opts.dates || had),
+      start: first.start || '', end: first.end || '', limit: first.limit ? String(first.limit) : '',
+      calendar: (window.calendarOf(first.calendarType) || {}).value || '', brief: first.brief || '',
+      y: +start.slice(0, 4), mo: +start.slice(5, 7) - 1,
+      start0: first.start || '', end0: first.end || '', limit0: first.limit ? String(first.limit) : '', calendar0: (window.calendarOf(first.calendarType) || {}).value || '' } };
   renderDetails();
+}
+// Sign-ups and staff for a saved day of the task.
+function dayInfo(task, iso) { const e = activeDays(task).find(x => x.date === iso); return e ? { users: e.users || 0, staff: e.staff || 0 } : { users: 0, staff: 0 }; }
+function daysChanged(ed) {
+  const now = [...ed.dates].sort();
+  return now.join() !== ed.had.join() || (now.length && (ed.start !== ed.start0 || ed.end !== ed.end0 || ed.limit !== ed.limit0 || ed.calendar !== ed.calendar0));
+}
+function eventDaysHTML(m) {
+  const ed = m.ed, t = m.task, now = [...ed.dates].sort(), removed = ed.had.filter(d => !ed.dates.has(d));
+  const added = now.filter(d => !ed.had.includes(d)), all = [...new Set(now.concat(removed))].sort();
+  const tm = v => v ? fmtTime(v) : '';
+  const summary = now.length ? now.length + (now.length === 1 ? ' day' : ' days') + (ed.start && ed.end ? ' · ' + tm(ed.start) + ' – ' + tm(ed.end) : '') + (ed.limit ? ' · limit ' + ed.limit : '') + (daysChanged(ed) ? ' · unsaved changes' : '') : 'No days yet';
+  const chips = all.map(iso => {
+    const isNew = added.includes(iso), isOut = removed.includes(iso), i = dayInfo(t, iso), busy = i.users || i.staff;
+    const meta = isNew ? 'new' : isOut ? (busy ? (i.users ? i.users + ' signed up' : 'has staff') + ' · will be Inactive' : 'will be removed') : i.users ? i.users + ' signed up' : 'no sign-ups';
+    return '<span class="ed-chip' + (isNew ? ' new' : isOut ? ' out' : '') + '"><span class="d">' + esc(fmtDay(iso)) + '</span><span class="m' + (!isNew && busy ? ' su' : '') + '">' + esc(meta) + '</span>' +
+      (ed.editing ? '<button type="button" data-ed-toggle="' + iso + '" aria-label="' + (isOut ? 'Keep ' : 'Remove ') + esc(fmtDay(iso)) + '">' + (isOut ? '↺' : '×') + '</button>' : '') + '</span>';
+  }).join('');
+  let h = '<div class="sec" style="' + (ed.editing ? 'border-color:#0B7A75' : '') + '"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center">' +
+    '<div><span class="lbl">Event days</span><div style="font-size:13px;color:#475569;margin-top:4px">' + esc(summary) + '</div></div>' +
+    (ed.editing ? '' : '<button type="button" class="btn-ghost" id="ed-edit">' + (ed.had.length ? 'Edit days' : 'Choose days') + '</button>') + '</div>' +
+    (all.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">' + chips + '</div>' : '<div style="font-size:13px;color:#94A3B8">No days chosen yet. The task has no events.</div>');
+  if (ed.editing) {
+    const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const first = new Date(Date.UTC(ed.y, ed.mo, 1)), lead = (first.getUTCDay() + 6) % 7, dim = new Date(Date.UTC(ed.y, ed.mo + 1, 0)).getUTCDate();
+    const n = lead + dim > 35 ? 42 : 35, today = todayISO();
+    let cells = '';
+    for (let i = 0; i < n; i++) {
+      const d = new Date(Date.UTC(ed.y, ed.mo, 1 - lead + i)), iso = d.toISOString().slice(0, 10);
+      const on = ed.dates.has(iso), past = iso < today && !on, i2 = dayInfo(t, iso);
+      cells += '<button type="button" class="ed-day' + (d.getUTCMonth() !== ed.mo ? ' other' : '') + (past ? ' past' : '') + (on ? ' on' : '') + (added.includes(iso) ? ' add' : '') + '"' +
+        (past ? ' disabled' : ' data-ed-toggle="' + iso + '"') + ' aria-pressed="' + on + '" aria-label="' + esc(fmtDay(iso)) + (i2.users ? ', ' + i2.users + ' signed up' : '') + '">' + d.getUTCDate() + (i2.users && ed.had.includes(iso) ? '<i></i>' : '') + '</button>';
+    }
+    const cals = window.SPLAT_CALENDARS || [];
+    const timesOk = !now.length || (ed.start && ed.end && ed.end > ed.start);
+    const plan = [];
+    if (added.length) plan.push('<div style="color:#08605C">+ ' + added.length + ' new ' + (added.length === 1 ? 'day' : 'days') + ': ' + added.map(fmtDay).map(esc).join(', ') + '</div>');
+    removed.forEach(iso => { const i = dayInfo(t, iso); plan.push('<div style="color:' + (i.users || i.staff ? '#92400E' : '#475569') + '">− ' + esc(fmtDay(iso)) + ': ' + (i.users || i.staff ? (i.users ? i.users + ' signed up' : 'staff assigned') + ', so the event is set to Inactive, not deleted' : 'the event is deleted') + '</div>'); });
+    const warn = removed.some(iso => { const i = dayInfo(t, iso); return i.users || i.staff; });
+    h += '<div class="ed-wrap"><div class="ed-cal"><div class="hd"><button type="button" class="nav" id="ed-prev" aria-label="Previous month">‹</button><span>' + MON[ed.mo] + ' ' + ed.y + '</span><button type="button" class="nav" id="ed-next" aria-label="Next month">›</button></div>' +
+      '<div class="ed-grid">' + ['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => '<span class="ed-wd">' + x + '</span>').join('') + cells + '</div>' +
+      '<div style="display:flex;gap:12px;margin-top:8px;font-size:11.5px;color:#64748B"><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#0B7A75;vertical-align:-1px"></span> Chosen</span><span><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#F59E0B;vertical-align:1px"></span> Has sign-ups</span></div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:12px">' +
+        '<div class="grid2"><label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Starts</span><input class="inp" type="time" id="ed-start" value="' + esc(ed.start) + '"></label>' +
+        '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Ends</span><input class="inp" type="time" id="ed-end" value="' + esc(ed.end) + '"></label>' +
+        '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">User limit per day</span><input class="inp" inputmode="numeric" id="ed-limit" placeholder="No limit" value="' + esc(ed.limit) + '"></label>' +
+        '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Calendar</span><select class="inp" id="ed-cal"><option value="">Not set</option>' +
+          cals.map(c => '<option value="' + esc(c.value) + '"' + (c.value === ed.calendar ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label></div>' +
+        (!timesOk ? '<div style="font-size:12px;color:#a05252">' + (ed.start && ed.end ? 'End time must be after the start time.' : 'Set the start and end time.') + '</div>' : '<div style="font-size:12px;color:#64748B">Same time and limit for every day. Each day is one event linked to this task.</div>') +
+        (plan.length ? '<div class="ed-plan' + (warn ? ' warn' : '') + '"><b>When you save:</b>' + plan.join('') + '</div>' : '') +
+        '<div style="display:flex;gap:8px"><button type="button" class="btn-ghost" id="ed-done">Done</button>' +
+          (daysChanged(ed) ? '<button type="button" class="f-clear" id="ed-reset">Undo day changes</button>' : '') + '</div>' +
+      '</div></div>';
+  }
+  return h + '</div>';
 }
 function renderDetails() {
   const m = state.modal; if (!m || m.kind !== 'details') return;
@@ -495,7 +586,9 @@ function renderDetails() {
   const opts = k => (F[k] && F[k].options) || [];
   const glanceIsLink = F.glance && F.glance.type === 'multipleRecordLinks';
   const startGlance = glanceIsLink ? ((t.glanceIds && t.glanceIds[0]) || '') : (t.glance || '');
-  const changed = m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance;
+  const ed = m.ed, nowDays = [...ed.dates];
+  const daysOk = !daysChanged(ed) || !nowDays.length || (ed.start && ed.end && ed.end > ed.start && /^\d*$/.test(ed.limit));
+  const changed = (m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance || daysChanged(ed)) && daysOk;
   const select = (id, key, value, empty) => {
     const list = opts(key).slice();
     if (value && !list.some(o => o.value === value)) list.unshift({ value, label: glanceIsLink && key === 'glance' ? (t.glance || value) : value });
@@ -504,15 +597,17 @@ function renderDetails() {
   };
   const lbl = (text, hint) => '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span class="lbl">' + text + '</span>' + (hint ? '<span style="font-size:12px;color:#64748B">' + hint + '</span>' : '') + '</div>';
   const mount = document.getElementById('modal-mount');
-  mount.innerHTML = '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Task details">' +
+  const sc = mount.querySelector('.modal-body'), scrollTop = sc ? sc.scrollTop : 0;
+  mount.innerHTML = '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Task details" style="max-width:860px">' +
     '<div style="padding:20px 24px 14px;border-bottom:1px solid #F1F5F9">' +
       '<div class="lbl" style="margin-bottom:6px">Task details</div>' +
       '<div style="font-size:17px;font-weight:600;line-height:1.35">' + esc(t.name) + '</div>' +
       (t.booking ? '<div style="font-size:12px;color:#64748B;margin-top:4px">Booking: ' + esc(t.booking) + '</div>' : '') +
     '</div>' +
-    '<div style="padding:16px 24px;display:flex;flex-direction:column;gap:14px;overflow:auto">' +
+    '<div class="modal-body" style="padding:16px 24px;display:flex;flex-direction:column;gap:14px;overflow:auto">' +
       '<div class="sec">' + lbl('Booking details', 'From the booking · read only') +
         '<div style="font-size:14px;color:#0F172A;line-height:1.5;background:#F8FAFC;border-radius:6px;padding:10px 12px">' + esc(t.details || 'No booking details') + '</div></div>' +
+      eventDaysHTML(m) +
       '<div class="sec">' + lbl('Meeting notes and description') +
         (has('notes') ? '<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:600">Meeting notes</span><textarea class="inp" id="d-notes" rows="4" style="resize:vertical" placeholder="Notes from the call with the school">' + esc(m.notes) + '</textarea></label>' : '') +
         '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">' +
@@ -534,7 +629,6 @@ function renderDetails() {
           (has('glance') ? '<div style="flex:1;min-width:200px">' + select('d-glance', 'glance', m.glance, 'Choose a glance…') + '</div>' : '') +
           (t.glanceUrl ? '<a class="btn-ghost" href="' + esc(t.glanceUrl) + '" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;height:38px;box-sizing:border-box">Open guide ↗</a>' : '<span style="font-size:12px;color:#64748B">The guide link shows here after you save a glance.</span>') +
         '</div></div>' : '') +
-      '<div style="font-size:12px;color:#64748B">Days are chosen with “' + (activeDays(t).length ? 'Edit days' : 'Choose days') + '”. The description is used as the event brief there.</div>' +
       '<div style="font-size:13px;color:#a05252' + (m.err ? '' : ';display:none') + '">' + esc(m.err) + '</div>' +
     '</div>' +
     '<div style="padding:12px 24px 18px;border-top:1px solid #F1F5F9;display:flex;justify-content:flex-end;gap:10px">' +
@@ -542,18 +636,30 @@ function renderDetails() {
       '<button id="d-save" class="btn"' + (changed && !m.busy ? '' : ' disabled') + '>' + (m.busy ? 'Saving…' : 'Save to Airtable') + '</button>' +
     '</div></div></div>';
   const $ = q => mount.querySelector(q);
+  if ($('.modal-body')) $('.modal-body').scrollTop = scrollTop;
   if ($('#d-notes')) $('#d-notes').oninput = e => { m.notes = e.target.value; syncSave(); };
   if ($('#d-desc')) $('#d-desc').oninput = e => { m.desc = e.target.value; syncSave(); };
   mount.querySelectorAll('[data-desc-mode]').forEach(b => b.onclick = () => { m.descEdit = b.dataset.descMode === 'edit'; renderDetails(); });
   if ($('#d-prompt')) $('#d-prompt').onchange = e => { m.prompt = e.target.value; renderDetails(); };
   if ($('#d-glance')) $('#d-glance').onchange = e => { m.glance = e.target.value; renderDetails(); };
   if ($('#d-gen')) $('#d-gen').onclick = generateDesc;
+  // Event days
+  if ($('#ed-edit')) $('#ed-edit').onclick = () => { ed.editing = true; renderDetails(); };
+  if ($('#ed-done')) $('#ed-done').onclick = () => { ed.editing = false; renderDetails(); };
+  if ($('#ed-reset')) $('#ed-reset').onclick = () => { ed.dates = new Set(ed.had); ed.start = ed.start0; ed.end = ed.end0; ed.limit = ed.limit0; ed.calendar = ed.calendar0; renderDetails(); };
+  mount.querySelectorAll('[data-ed-toggle]').forEach(b => b.onclick = () => { const d = b.dataset.edToggle; ed.dates.has(d) ? ed.dates.delete(d) : ed.dates.add(d); renderDetails(); const n = mount.querySelector('[data-ed-toggle="' + d + '"].ed-day'); if (n) n.focus(); });
+  if ($('#ed-prev')) $('#ed-prev').onclick = () => { if (--ed.mo < 0) { ed.mo = 11; ed.y--; } renderDetails(); $('#ed-prev') && mount.querySelector('#ed-prev').focus(); };
+  if ($('#ed-next')) $('#ed-next').onclick = () => { if (++ed.mo > 11) { ed.mo = 0; ed.y++; } renderDetails(); mount.querySelector('#ed-next').focus(); };
+  if ($('#ed-start')) $('#ed-start').onchange = e => { ed.start = e.target.value; renderDetails(); };
+  if ($('#ed-end')) $('#ed-end').onchange = e => { ed.end = e.target.value; renderDetails(); };
+  if ($('#ed-limit')) $('#ed-limit').onchange = e => { ed.limit = e.target.value.replace(/[^\d]/g, ''); renderDetails(); };
+  if ($('#ed-cal')) $('#ed-cal').onchange = e => { ed.calendar = e.target.value; renderDetails(); };
   $('#d-cancel').onclick = () => { if (!m.busy) { closeModal(); if (m.dirtyList) render(); } };
   $('#d-save').onclick = () => saveDetails();
   mount.querySelector('.backdrop').onclick = e => { if (e.target.classList.contains('backdrop') && !m.busy) closeModal(); };
   // Typing re-checks the Save button without redrawing (keeps the cursor in place).
   function syncSave() {
-    const ch = m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance;
+    const ch = (m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance || daysChanged(ed)) && daysOk;
     $('#d-save').disabled = !ch || m.busy;
   }
 }
@@ -572,14 +678,28 @@ function applyTask(m, fresh) {
   m.glance = (fresh.glanceIds && fresh.glanceIds[0]) || fresh.glance || '';
   m.dirtyList = true;
 }
+// One Save: the Task fields (notes, prompt, description, glance), then the event days if they changed.
 async function saveDetails() {
   const m = state.modal; if (!m || m.busy) return;
   if (state.preview) { m.err = 'Saving is disabled in preview mode.'; renderDetails(); return; }
   m.busy = true; m.err = ''; renderDetails();
+  const body = detailsPayload(m), fieldsChanged = Object.keys(body).length > 1, ed = m.ed, notes = [];
   try {
-    const fresh = await getJSON(API + '?resource=task', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(detailsPayload(m)) });
-    applyTask(m, fresh); m.busy = false; renderDetails(); render(); toast('Task saved');
-  } catch (err) { m.busy = false; m.err = 'Could not save: ' + err.message; renderDetails(); }
+    if (fieldsChanged) {
+      const fresh = await getJSON(API + '?resource=task', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      applyTask(m, fresh); notes.push('Task saved');
+    }
+    if (daysChanged(ed)) {
+      const r = await getJSON(API + '?resource=task-schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ taskId: m.task.id, dates: [...ed.dates], start: ed.start || '10:00', end: ed.end || '11:00',
+          limit: ed.limit === '' ? null : Number(ed.limit), brief: ed.brief || m.desc || '', calendarType: ed.calendar || '' }) });
+      notes.push([r.created ? r.created + ' event' + (r.created === 1 ? '' : 's') + ' created' : '', r.updated ? r.updated + ' updated' : '',
+        r.deleted ? r.deleted + ' deleted' : '', r.deactivated ? r.deactivated + ' set to Inactive (had sign-ups or staff)' : ''].filter(Boolean).join(', ') || 'Days saved');
+      if (typeof r.taskDates === 'string') setTimeout(() => toast('Events saved, but the Task\'s Dates were not linked: ' + r.taskDates), 3800);
+      closeModal(); toast(notes.join(' · ')); load(); return;
+    }
+    m.busy = false; renderDetails(); render(); toast(notes.join(' · ') || 'Saved');
+  } catch (err) { m.busy = false; m.err = (notes.length ? notes.join(' · ') + '. ' : '') + 'Could not save: ' + err.message; renderDetails(); }
 }
 // Saves notes and prompt type, ticks "Generate Description" so the Airtable automation runs,
 // then checks the task every 4 seconds (up to 3 minutes) until the description changes.
