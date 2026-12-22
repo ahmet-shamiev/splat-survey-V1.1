@@ -567,8 +567,13 @@ function buildRoles() {
   R.details = find(/^booking details$/i);
   R.confirm = find(/confirm service change/i);
   // Generated docs
+  // The Work Order card's Regenerate button: a new PDF from the edited Google Doc (Zapier unticks it afterwards).
+  const woGdoc = find(/^\s*regenerate\s+wo[\s_-]*via[\s_-]*g\s*doc\s*$/i, x => x.type === 'checkbox');
+  const sowGdoc = find(/^\s*regenerate\s+sow[\s_-]*via[\s_-]*g\s*doc\s*$/i, x => x.type === 'checkbox');
   R.wo = { file: find(/^(work order|wo)( pdf| file)?$/i), ver: find(/^(wo|work order) version$/i), regen: find(/^\s*re-?generate\s+(the\s+)?(wo|work\s*order)\s*\??\s*$/i, x => x.type === 'checkbox') || find(/re-?generate.*(\bwo\b|work\s*order)/i, x => x.type === 'checkbox') || find(/^\s*re-?generate\s+(wo|work\s*order)/i), open: find(/^open (wo|work order) doc/i) };
+  R.wo.gdoc = woGdoc;
   R.sow = { file: find(/^sow( pdf| file)?$/i), ver: find(/^sow version$/i), regen: find(/^\s*(re-?)?generate\s+(the\s+)?sow\s*\??\s*$/i, x => x.type === 'checkbox') || find(/re-?generate.*\bsow\b/i, x => x.type === 'checkbox') || find(/^\s*(re-?)?generate\s+sow/i), open: find(/^open sow doc/i) };
+  R.sow.gdoc = sowGdoc;
   // School details
   R.school = find(/school name/i, x => x.type === 'multipleRecordLinks') || find(/organi[sz]ation/i, x => x.type === 'multipleRecordLinks');
   // Contact: only these fields are shown. The additional contact fields show when "Additional Contact?" is ticked.
@@ -705,7 +710,8 @@ const fmtSize = b => !b ? '' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : 
 function docCard(kind) {
   const d = state.roles[kind], info = docInfo(d), label = kind === 'wo' ? 'Work Order' : 'SOW', openLabel = kind === 'wo' ? 'Open WO Doc' : 'Open SOW Doc';
   const running = state.job && (state.job.kind === kind || state.job.kind === 'both') && (kind === 'wo' || state.job.sow0.made || state.job.kind === 'sow');
-  const canRegen = d.regen && (d.regen.type === 'checkbox' || (d.regen.type === 'button' && (state.rec.values[d.regen.name] || {}).url));
+  const viaDoc = !!d.gdoc && info.made, btnF = viaDoc ? d.gdoc : d.regen;
+  const canRegen = btnF && (btnF.type === 'checkbox' || (btnF.type === 'button' && (state.rec.values[btnF.name] || {}).url));
   const next = info.ver ? info.ver + 1 : 1;
   let h = '<div class="doc-card"><div style="display:flex;align-items:flex-start;gap:12px"><div class="doc-ic ' + kind + '">' + ICON[kind] + '</div><div style="flex:1;min-width:0">' +
     '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:16px;font-weight:800">' + label + '</span><span class="ver' + (info.made ? '' : ' none') + '">' + (info.ver ? 'v' + info.ver : info.made ? 'ready' : 'not made') + '</span></div>' +
@@ -713,7 +719,7 @@ function docCard(kind) {
   if (running) h += '<div class="doc-run"><div style="font-size:13.5px;font-weight:700;color:#08605C">Making version ' + next + '…</div><div class="bar"><div></div></div><div style="font-size:12px;color:#475569">Usually about a minute. You can keep working, the file appears here by itself.</div></div>';
   if (info.file) h += '<a class="doc-file" href="' + esc(info.file.url) + '" target="_blank" rel="noopener"><span class="pdf">PDF</span><span style="flex:1;min-width:0"><span class="fn">' + esc(info.file.name) + '</span><span class="fm">' + esc([fmtSize(info.file.size), label + ' attachment'].filter(Boolean).join(' · ')) + '</span></span><span style="font-size:13px;font-weight:700;color:#0B7A75;display:inline-flex;align-items:center;gap:4px">' + ICON.dl + 'Download</span></a>';
   else if (!info.made && !running) h += '<div class="doc-empty"><b>No ' + label + ' yet</b><span>' + (kind === 'sow' ? 'Generate it once the services are final.' : 'Generate it from the booking as it is now.') + ' The PDF and the Google Doc link show up here.</span></div>';
-  if (state.ask === kind) h += '<div class="doc-ask"><div style="font-size:13px;color:#7a4a1c"><b>' + (info.made ? 'Regenerate the ' + label + '?' : 'Generate the ' + label + '?') + '</b> ' + (info.made ? 'Version ' + next + ' uses the booking as it is now.' + (info.ver ? ' v' + info.ver + ' stays in the file history.' : '') : 'It uses the booking as it is now.') + '</div>' +
+  if (state.ask === kind) h += '<div class="doc-ask"><div style="font-size:13px;color:#7a4a1c"><b>' + (info.made ? 'Regenerate the ' + label + '?' : 'Generate the ' + label + '?') + '</b> ' + (viaDoc ? 'A new PDF is made from the current Google Doc, with your edits.' : info.made ? 'Version ' + next + ' uses the booking as it is now.' + (info.ver ? ' v' + info.ver + ' stays in the file history.' : '') : 'It uses the booking as it is now.') + '</div>' +
     '<div style="display:flex;gap:8px"><button type="button" class="btn-line sm" data-regen-cancel>Cancel</button><button type="button" class="btn-aqua sm" data-regen-go="' + kind + '">Yes, ' + (info.made ? 'regenerate' : 'generate') + '</button></div></div>';
   h += '<div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center">';
   if (info.openUrl) h += '<a class="btn-aqua" href="' + esc(info.openUrl) + '" target="_blank" rel="noopener">' + openLabel + ICON.ext + '</a>';
@@ -1073,8 +1079,10 @@ async function regenerate(kind) {
   if (state.preview) { toast('Generating is disabled in preview mode.'); renderBlock('docs'); return; }
   const snap = docsSnapshot();
   try {
-    if (d.regen.type === 'button') { const v = state.rec.values[d.regen.name]; if (v && v.url) window.open(v.url, '_blank', 'noopener'); }
-    else await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields: { [d.regen.name]: true }, pulse: [d.regen.name], quick: true }) });
+    // Each card: "Regenerate WO_viaGdoc" / "Regenerate SOW_viaGdoc" (PDF from the edited Google Doc) when the doc exists; otherwise the usual checkbox.
+    const f = (d.gdoc && docInfo(d).made) ? d.gdoc : d.regen;
+    if (f.type === 'button') { const v = state.rec.values[f.name]; if (v && v.url) window.open(v.url, '_blank', 'noopener'); }
+    else await getJSON(API + '?resource=booking', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: state.id, fields: { [f.name]: true }, pulse: [f.name], quick: true }) });
     startJob(kind, snap);
   } catch (err) { toast('Could not start it: ' + err.message); renderBlock('docs'); }
 }
@@ -1091,7 +1099,7 @@ async function pollDocs() {
   try {
     const r = await getJSON(API + '?resource=booking&id=' + encodeURIComponent(job.id));
     if (job !== state.job || job.id !== state.id) return;
-    const R = state.roles, keys = [R.details, R.confirm, ...Object.values(R.wo), ...Object.values(R.sow)].filter(Boolean).map(f => f.name);
+    const R = state.roles, keys = [R.details, R.confirm, ...Object.values(R.wo), ...Object.values(R.sow)].filter(f => f && f.name).map(f => f.name);
     keys.forEach(k => { const unsaved = isChanged(k); state.rec.values[k] = r.values[k]; if (!unsaved) state.vals[k] = r.values[k]; });
     const now = docsSnapshot();
     const woDone = docKey(now.wo) !== docKey(job.wo0), sowDone = docKey(now.sow) !== docKey(job.sow0);
@@ -1135,8 +1143,8 @@ const PREVIEW = (() => {
   const RO = { readOnly: true };
   const fields = [
     F('Booking Name', 'formula', RO), F('Booking Details', 'formula', RO), F('Confirm Service Change', 'checkbox'),
-    F('Work Order', 'multipleAttachments', RO), F('WO Version', 'number'), F('Regenerate Work Order', 'checkbox'), F('Open WO Doc', 'button', RO),
-    F('SOW', 'multipleAttachments', RO), F('SOW Version', 'number'), F('Regenerate SOW', 'checkbox'), F('Open SOW Doc', 'button', RO),
+    F('Work Order', 'multipleAttachments', RO), F('WO Version', 'number'), F('Regenerate Work Order', 'checkbox'), F('Regenerate WO_viaGdoc', 'checkbox'), F('Open WO Doc', 'button', RO),
+    F('SOW', 'multipleAttachments', RO), F('SOW Version', 'number'), F('Regenerate SOW', 'checkbox'), F('Regenerate SOW_viaGdoc', 'checkbox'), F('Open SOW Doc', 'button', RO),
     F('School Name (Organizations)', 'multipleRecordLinks', { linkedTable: 'Organizations' }), F('School Address', 'singleLineText'), F('School Phone', 'phoneNumber'), F('Nearest Subway', 'singleLineText'),
     F('Income Category', 'singleSelect', { choices: ['Private', 'DYCD', 'PTA', 'Charter', 'DOE', 'City Agency'] }),
     F('Billing Contact Email (from School Name (Organizations))', 'lookup', RO), F('New Contact', 'singleLineText'),
