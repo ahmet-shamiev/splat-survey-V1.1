@@ -400,7 +400,7 @@ async function getJSON(url, init) {
   const res = await fetch(url, init); const raw = await res.text(); let data = {};
   try { data = JSON.parse(raw); } catch (_) {}
   if (res.status === 404) { const e = new Error('Not deployed'); e.notDeployed = true; throw e; }
-  if (!res.ok) throw new Error(data.error || raw.slice(0, 180) || res.status + ' ' + res.statusText);
+  if (!res.ok) { const e = new Error(data.error || raw.slice(0, 180) || res.status + ' ' + res.statusText); e.status = res.status; throw e; }
   return data;
 }
 const fmtCreated = iso => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) : '';
@@ -444,13 +444,22 @@ async function boot() {
   renderList(); if (state.id) openBooking(state.id); else renderDetail();
 }
 async function openBooking(id) {
-  state.id = id; state.loading = true; state.picking = ''; state.open = {}; state.added = {}; state.ask = ''; state.syncNote = null; state.schoolPick = false; state.schoolQ = ''; state.schoolRes = []; state.job = null; state.confirm = true; clearTimeout(state.jobTimer);
+  state.id = id; state.gone = false; state.error = ''; state.loading = true; state.picking = ''; state.open = {}; state.added = {}; state.ask = ''; state.syncNote = null; state.schoolPick = false; state.schoolQ = ''; state.schoolRes = []; state.job = null; state.confirm = true; clearTimeout(state.jobTimer);
   history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(id));
   renderList(); renderDetail();
   try {
     state.rec = state.preview ? JSON.parse(JSON.stringify(PREVIEW.rec)) : await getJSON(API + '?resource=booking&id=' + encodeURIComponent(id));
     state.vals = JSON.parse(JSON.stringify(state.rec.values));
-  } catch (err) { state.rec = null; state.error = err.message; }
+  } catch (err) {
+    state.rec = null; state.error = err.message;
+    // Deleted in Airtable: say so plainly, take it off the list and out of the address bar.
+    if (err.status === 410 || /model was not found|not_found|could not find/i.test(err.message)) {
+      state.gone = true; state.id = '';
+      state.list = state.list.filter(b => b.id !== id);
+      history.replaceState(null, '', location.pathname);
+      renderList();
+    }
+  }
   state.loading = false; renderDetail();
 }
 
@@ -934,6 +943,7 @@ function renderDetail() {
   const box = document.getElementById('detail');
   if (!state.schema) { box.innerHTML = ''; renderBar(); return; }
   if (state.loading) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:#64748B">Loading booking…</div></div>'; renderBar(); return; }
+  if (!state.rec && state.gone) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:48px 40px;text-align:center"><div style="font-family:\'Fredoka\',sans-serif;font-size:20px;font-weight:600;color:#0F172A">This booking no longer exists</div><div style="font-size:14px;color:#64748B;margin-top:8px;line-height:1.5">It was probably deleted in Airtable. Choose another booking on the left.</div></div></div>'; renderBar(); return; }
   if (!state.rec) { box.innerHTML = '<div class="bk-sec"><div class="bk-body" style="padding:40px;text-align:center;color:' + (state.error ? '#a05252' : '#64748B') + '">' + esc(state.error || 'Choose a booking on the left.') + '</div></div>'; renderBar(); return; }
   const S = state.schema, R = state.roles, title = state.rec.values[S.primary] || (state.list.find(b => b.id === state.id) || {}).name || 'Booking';
   let html = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px"><div><h2 style="margin:0;font-family:\'Fredoka\',sans-serif;font-size:22px;font-weight:600">' + esc(title) + '</h2><div style="font-size:12px;color:#64748B;margin-top:4px;font-family:\'JetBrains Mono\',monospace">Created ' + esc(fmtCreated(state.rec.created)) + '</div></div></div>';
