@@ -1059,10 +1059,18 @@ async function linkNames(meta, pairs) {
   }
   return out;
 }
+// Airtable answers 404 (or 403 "model was not found") for a record that was deleted.
+// 410 is used here, because the page reads a plain 404 as "the function is not deployed".
+function goneOr(e) {
+  if (e.status === 404 || e.status === 403) return Object.assign(new Error('This booking no longer exists. It was probably deleted in Airtable.'), { status: 410, code: 'gone' });
+  return e;
+}
 async function getBooking(id) {
   if (!/^rec[A-Za-z0-9]{14}$/.test(String(id || ''))) throw Object.assign(new Error('id is required'), { status: 400 });
   const { meta, t } = await bookingsTable();
-  const [raw, str] = await Promise.all([at(api(t.id) + '/' + id), at(api(t.id) + '/' + id + '?' + STR.slice(1))]);
+  let raw, str;
+  try { [raw, str] = await Promise.all([at(api(t.id) + '/' + id), at(api(t.id) + '/' + id + '?' + STR.slice(1))]); }
+  catch (e) { throw goneOr(e); }
   const tasksT = findTable(meta, T_TASKS), eventsT = findTable(meta, T_EVENTS);
   const values = {}, pairs = [];
   let taskIds = [], eventIds = [];
