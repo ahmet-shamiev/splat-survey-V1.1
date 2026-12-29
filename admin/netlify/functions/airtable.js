@@ -83,6 +83,38 @@ function isoDate(rec) {
 // Events field shown in the event brief box, sent in the invite, and saved back on edit.
 // Read and write use the same field. AIRTABLE_BRIEF_FIELD in Netlify overrides it.
 const BRIEF_FIELD = process.env.AIRTABLE_BRIEF_FIELD || 'Summarized Text';
+// Google Calendar sync (filled by Zapier): the Google event's ID, and the error when a sync step fails.
+const GOOGLE_ID_FIELD = process.env.AIRTABLE_GOOGLE_ID_FIELD || 'Google Event ID';
+const SYNC_ERROR_FIELD = process.env.AIRTABLE_SYNC_ERROR_FIELD || 'Google Sync Error';
+// Which calendar each booked service goes to (names of records in the Calendar Types table).
+// Residencies -> After School; Pop-Up and Slime Party -> SDW; Slime Kit and anything else -> none.
+const CAL_AFTER_SCHOOL = process.env.CALENDAR_AFTER_SCHOOL || 'After School Calendar';
+const CAL_SDW = process.env.CALENDAR_SDW || 'SDW Calendar';
+const calendarForService = svc => {
+  const k = String(svc || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (k.startsWith('residency')) return CAL_AFTER_SCHOOL;
+  if (k === 'pop-up' || k === 'slime party') return CAL_SDW;
+  return '';
+};
+// The record id of a calendar in the Calendar Types table (the table Events."Calendar Type" links to).
+// Matched by exact name, else by its key word (SDW, After School), so no new record is ever created.
+async function calendarTypeId(name) {
+  if (!name) return '';
+  const meta = await baseMeta();
+  const ev = findTable(meta, T_EVENTS);
+  const fl = ev && ev.fields.find(x => x.name === 'Calendar Type');
+  if (!fl || fl.type !== 'multipleRecordLinks') return '';
+  const t = meta.tables.find(x => x.id === fl.options.linkedTableId);
+  if (!t) return '';
+  const prim = (t.fields.find(x => x.id === t.primaryFieldId) || {}).name;
+  if (!calendarTypeId.cache || calendarTypeId.cache.at < Date.now() - 60000)
+    calendarTypeId.cache = { at: Date.now(), recs: await listAll(t.id, 'pageSize=100') };
+  const recs = calendarTypeId.cache.recs, nm = r => String(r.fields[prim] || '').trim().toLowerCase();
+  const want = name.trim().toLowerCase(), word = /after\s*-?\s*school/i.test(name) ? /after\s*-?\s*school/i : /\bsdw\b/i.test(name) ? /\bsdw\b/i : null;
+  const hit = recs.find(r => nm(r) === want) || (word && recs.find(r => word.test(nm(r))));
+  if (!hit) console.warn('[calendar type] no record in ' + t.name + ' for "' + name + '"');
+  return hit ? hit.id : '';
+}
 
 // Every Category is shown for now (Task and empty included).
 // To limit it again, set SHOW_ALL_CATEGORIES to false: then only ALLOWED_CATEGORIES show.
@@ -129,6 +161,8 @@ async function getEvents() {
       guideUrl: String(f(r, 'Glance') || '').trim(),
       type: '',
       calendarType: calOf.get(r.id) || '',
+      googleId: String(f(r, GOOGLE_ID_FIELD) || '').trim(),
+      syncError: String(f(r, SYNC_ERROR_FIELD) || '').trim(),
       start: (timeOf.get(r.id) || {}).start || '',
       end: (timeOf.get(r.id) || {}).end || '',
       slots: Number(f(r, 'Available Slots')) || 0,
@@ -746,7 +780,9 @@ async function eventsByIds(ids) {
     limit: Number(r.fields['Event Users Limit']) || 0,
     users: Number(r.fields['Track Users Count']) || 0,
     brief: String(r.fields[BRIEF_FIELD] || ''),
-    calendarType: String(r.fields['Calendar Type'] || '').split(',')[0].trim()
+    calendarType: String(r.fields['Calendar Type'] || '').split(',')[0].trim(),
+    googleId: String(r.fields[GOOGLE_ID_FIELD] || '').trim(),
+    syncError: String(r.fields[SYNC_ERROR_FIELD] || '').trim()
   }));
 }
 
@@ -770,6 +806,7 @@ async function getTasks() {
         : String((shape.primary && d[shape.primary]) || d['Name'] || d[TASK_DETAILS] || 'Task')),
       details: String(d[TASK_DETAILS] || d['Booking Details'] || ''),
       booking: unquote(d[shape.booking]),
+      calendarType: unquote(String(d['Calendar Type'] || '').split(',')[0]),
       created: r.createdTime,
       ...taskExtras(r, d, info),
       events: [].concat(r.fields[TASK_EVENTS_LINK] || []).map(id => evMap.get(id)).filter(Boolean)
@@ -956,6 +993,8 @@ async function scheduleTask(p) {
   if (bookingIds.length) common[EVENT_BOOKING_LINK] = bookingIds;
   if (String(p.brief || '').trim()) common[BRIEF_FIELD] = String(p.brief);
   if (p.calendarType) common['Calendar Type'] = [String(p.calendarType)];
+  // No calendar chosen: the days get the Task's own Calendar Type (the same linked record).
+  else if ([].concat(task.fields['Calendar Type'] || []).length) common['Calendar Type'] = [].concat(task.fields['Calendar Type']);
   const fieldsFor = iso => ({ ...common,
     [EVENT_START]: timeValue(shape.startType, iso, start),
     [EVENT_END]: timeValue(shape.endType, iso, end) });
@@ -974,12 +1013,13 @@ async function scheduleTask(p) {
     if (ev) toUpdate.push({ id: ev.id, fields: { ...fieldsFor(iso), [EVENT_DATE_LINK]: [dateId] } });
     else toCreate.push({ fields: { ...fieldsFor(iso), [EVENT_DATE_LINK]: [dateId] } });
   }
-  // Days taken out: the event leaves the task. With no sign-ups and no staff it is deleted.
+  // Days taken out: the event leaves the task. With no sign-ups, no staff and not in Google it is deleted.
   // Otherwise it is kept (people signed up or staff have an invite), set to Inactive and unlinked
   // from the task, so the Task's events and its Dates stay the same list.
   const removed = existing.filter(e => !dates.includes(e.date));
   const staffOf = removed.length ? await getAssignments(removed.map(e => e.id)).catch(() => ({})) : {};
-  const toDelete = removed.filter(e => !e.users && !(staffOf[e.id] || []).length).map(e => e.id);
+  // An event that is already in Google Calendar (has a Google Event ID) is never deleted: Inactive cancels it there.
+  const toDelete = removed.filter(e => !e.users && !(staffOf[e.id] || []).length && !e.googleId).map(e => e.id);
   const toDeactivate = removed.filter(e => !toDelete.includes(e.id))
     .map(e => ({ id: e.id, fields: { 'Status': 'Inactive', [EVENT_TASK_LINK]: [] } }));
 
@@ -1109,7 +1149,7 @@ async function getBooking(id) {
   events.forEach(e => { e.name = evNames[e.id] || ''; });
   events.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   return { id, created: raw.createdTime, values, names,
-    tasks: Object.entries(tasks).map(([tid, name]) => ({ id: tid, name })), events };
+    tasks: await bookingTaskInfo(Object.entries(tasks).map(([tid, name]) => ({ id: tid, name })), events), events };
 }
 // Options for one link field (for the "+ Add" picker): [{ id, name }], A to Z.
 async function getLinkOptions(fieldName, q) {
@@ -1193,11 +1233,11 @@ function slotFields(t) {
   return out;
 }
 const isTypeField = name => /^\s*type of service\s*\(?\d?\)?\s*$/i.test(name) || /^\s*(2nd|3rd|4th|5th|6th) service\s*$/i.test(name) || /^\s*add (2nd|3rd|4th|5th|6th) service\s*$/i.test(name);
-async function recordsByIds(table, ids) {
+async function recordsByIds(table, ids, extra = '') {
   const out = [];
   for (let i = 0; i < ids.length; i += 50) {
     const formula = 'OR(' + ids.slice(i, i + 50).map(id => `RECORD_ID()='${id}'`).join(',') + ')';
-    out.push(...await listAll(table, 'pageSize=100&filterByFormula=' + encodeURIComponent(formula)));
+    out.push(...await listAll(table, 'pageSize=100' + extra + '&filterByFormula=' + encodeURIComponent(formula)));
   }
   return out;
 }
@@ -1240,7 +1280,7 @@ async function syncServices(bookingId, opts = {}) {
   // Events made by a Task (Pop-Up days) belong to that Task, not to a slot.
   evRecs.filter(r => ![].concat(r.fields[EVENT_TASK_LINK] || []).length).forEach(r => have.push({ id: r.id, kind: 'event', slot: Number(r.fields[SLOT_FIELD]) || null,
     key: svcFromName(r.fields[EVENT_NAME_FIELD]), name: String(r.fields[EVENT_NAME_FIELD] || ''), active: nrm(flat(r.fields['Status'])) !== 'inactive',
-    users: Number(r.fields['Track Users Count']) || 0 }));
+    users: Number(r.fields['Track Users Count']) || 0, google: !!String(r.fields[GOOGLE_ID_FIELD] || '').trim() }));
   const pool = have.filter(h => h.active), matched = new Map(), used = new Set();
   const take = (d, h) => { matched.set(d, h); used.add(h.id); };
   want.forEach(d => { const h = pool.find(x => !used.has(x.id) && x.kind === d.kind && x.slot === d.n && x.key === d.key); if (h) take(d, h); });
@@ -1255,27 +1295,37 @@ async function syncServices(bookingId, opts = {}) {
   const only = (tb, fields) => { const out = {}; for (const [k, x] of Object.entries(fields)) { if (x === '' || x === null || x === undefined) continue; if (hasF(tb, k)) out[k] = x; } return out; };
   const catValue = ['multipleSelects', 'multipleRecordLinks'].includes(shape.categoryType) ? [RESIDENCY_CATEGORY] : RESIDENCY_CATEGORY;
   const createTasks = [], createEvents = [], plan = { created: [], kept: [], removed: [], deactivated: [], warnings };
+  const calIds = {};
+  for (const d of want) { const c = calendarForService(d.svc); if (c && !(c in calIds)) calIds[c] = await calendarTypeId(c); }
+  const calOfSvc = svc => { const id = calIds[calendarForService(svc)]; return id ? [id] : ''; };
   want.forEach(d => {
     const h = matched.get(d);
     if (h) { plan.kept.push({ kind: d.kind, slot: d.n, name: h.name }); return; }
     const name = (org ? org + ' - ' : '') + d.svc;
     plan.created.push({ kind: d.kind, slot: d.n, name });
     if (d.kind === 'task') createTasks.push({ fields: only(tasksT, { [TASK_DETAILS]: name, 'Booking Details': d.desc, [shape.booking]: [bookingId], 'Status': 'Actual',
-      'School Name (Manual)': school, 'School Address (Manual)': addr, 'School Phone (Manual)': schoolPhone, 'Nearest Subway (Manual)': subway, [SLOT_FIELD]: d.n }) });
+      'School Name (Manual)': school, 'School Address (Manual)': addr, 'School Phone (Manual)': schoolPhone, 'Nearest Subway (Manual)': subway, [SLOT_FIELD]: d.n, 'Calendar Type': calOfSvc(d.svc) }) });
     else createEvents.push({ fields: only(eventsT, { 'Summarized Text': d.desc ? 'Booking Details: ' + d.desc : '', 'Booking Details': d.desc, 'Category': catValue,
       [EVENT_NAME_FIELD]: name, 'School Name (Manual)': school, 'School Phone (Manual)': schoolPhone, 'School Address (Manual)': addr, 'Nearest Subway (Manual)': subway,
-      [EVENT_BOOKING_LINK]: [bookingId], [SLOT_FIELD]: d.n }) });
+      [EVENT_BOOKING_LINK]: [bookingId], [SLOT_FIELD]: d.n, 'Calendar Type': calOfSvc(d.svc) }) });
   });
   // Old items: delete if nobody signed up and no staff; otherwise Not Actual (Task) / Inactive (Event).
   const staleEvents = stale.filter(h => h.kind === 'event'), staleTasks = stale.filter(h => h.kind === 'task');
   const taskEvents = staleTasks.length ? await eventsByIds([...new Set(staleTasks.flatMap(h => h.events))]) : [];
   const staffOf = stale.length ? await getAssignments([...staleEvents.map(h => h.id), ...taskEvents.map(e => e.id)]).catch(() => ({})) : {};
   const busy = (id, users) => users > 0 || (staffOf[id] || []).length > 0;
+  // Kept (set Inactive, never deleted): sign-ups, staff, or already in Google Calendar (Inactive cancels it there).
+  const why = (id, users, google) => users > 0 ? 'people signed up' : (staffOf[id] || []).length ? 'staff are assigned' : google ? 'it is already in Google Calendar' : '';
   const delEvents = [], delTasks = [], offEvents = [], offTasks = [];
-  staleEvents.forEach(h => { if (busy(h.id, h.users)) { offEvents.push(h); plan.deactivated.push({ kind: 'event', name: h.name, why: 'people signed up or staff assigned' }); } else { delEvents.push(h.id); plan.removed.push({ kind: 'event', name: h.name }); } });
+  staleEvents.forEach(h => { const w = why(h.id, h.users, h.google); if (w) { offEvents.push(h); plan.deactivated.push({ kind: 'event', name: h.name, why: w }); } else { delEvents.push(h.id); plan.removed.push({ kind: 'event', name: h.name }); } });
   staleTasks.forEach(h => {
     const evs = taskEvents.filter(e => h.events.includes(e.id));
-    if (evs.some(e => busy(e.id, e.users))) { offTasks.push(h); plan.deactivated.push({ kind: 'task', name: h.name, why: 'people signed up or staff assigned on its days' }); }
+    const keep = evs.filter(e => why(e.id, e.users, e.googleId));
+    if (keep.length) {
+      offTasks.push(h); offEvents.push(...keep.filter(e => nrm(e.status) !== 'inactive').map(e => ({ id: e.id })));
+      delEvents.push(...evs.filter(e => !keep.includes(e)).map(e => e.id));
+      plan.deactivated.push({ kind: 'task', name: h.name, why: why(keep[0].id, keep[0].users, keep[0].googleId) + ' on ' + keep.length + (keep.length === 1 ? ' day' : ' days') });
+    }
     else { delTasks.push(h.id); delEvents.push(...evs.map(e => e.id)); plan.removed.push({ kind: 'task', name: h.name, days: evs.length }); }
   });
   // Service Slot for matched items that don't have it yet (made by the Zaps before this field existed)
@@ -1299,6 +1349,21 @@ async function syncServices(bookingId, opts = {}) {
     throw e;
   }
   return plan;
+}
+
+// Related tasks on the Bookings page: each Task's Calendar Type and how many of its days are in Google.
+async function bookingTaskInfo(tasks, events) {
+  if (!tasks.length) return tasks;
+  try {
+    const ids = tasks.map(x => x.id);
+    const [raw, str] = await Promise.all([recordsByIds(T_TASKS, ids), recordsByIds(T_TASKS, ids, STR)]);
+    const evById = new Map(events.map(e => [e.id, e]));
+    return tasks.map(x => {
+      const r = raw.find(y => y.id === x.id), d = str.find(y => y.id === x.id);
+      const days = [].concat((r && r.fields[TASK_EVENTS_LINK]) || []).map(id => evById.get(id)).filter(e => e && nrm(e.status) !== 'inactive');
+      return { ...x, calendarType: d ? unquote(String(d.fields['Calendar Type'] || '').split(',')[0]) : '', days: days.length, inGoogle: days.filter(e => e.googleId).length };
+    });
+  } catch (e) { console.error('[booking tasks]', e.message); return tasks; }
 }
 
 // ---- Sign-in check: answers 401 unless the request has a valid session cookie (set by auth.js) ----
@@ -1336,7 +1401,9 @@ exports.handler = async (event) => {
       const events = await getEvents();
       const byEvent = await getAssignments(events.map(e => e.id));
       events.forEach(e => { e.assignments = byEvent[e.id] || []; });
-      return { statusCode: 200, headers, body: JSON.stringify({ events }) };
+      // zapSync: the Zapier Google sync is live (GOOGLE_SYNC_LIVE=true in Netlify). Then staff are added as guests
+      // to the event's one Google event instead of getting events of their own.
+      return { statusCode: 200, headers, body: JSON.stringify({ events, zapSync: String(process.env.GOOGLE_SYNC_LIVE || '').toLowerCase() === 'true' }) };
     }
     if (event.httpMethod === 'DELETE') {
       const ids = String((event.queryStringParameters || {}).ids || '').split(',').filter(Boolean);

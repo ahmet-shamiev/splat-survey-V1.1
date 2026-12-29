@@ -181,6 +181,33 @@ exports.handler = async (event) => {
   try {
     const reqBody = JSON.parse(event.body || '{}');
 
+    // action: 'guests' — add or remove staff on the event's ONE Google event (created by the Zapier sync).
+    //   { calendarType, eventId, add: [emails], remove: [emails] }
+    // Only the guest list changes: time, title and description stay as the Zap set them.
+    // The event is never deleted here, even when no guests are left. Guests get Google's invite / cancel email.
+    if (reqBody.action === 'guests') {
+      const calId = calendarIdFor(reqBody.calendarType);
+      if (!reqBody.eventId) return { statusCode: 400, body: JSON.stringify({ error: 'eventId is required' }) };
+      const token = await getAccessToken();
+      const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(reqBody.eventId)}`;
+      const auth = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+      const cur = await fetch(url, { headers: auth });
+      const curData = await cur.json().catch(() => ({}));
+      if (!cur.ok) return { statusCode: cur.status === 404 ? 404 : 502, body: JSON.stringify({ error: 'Google event not found or not readable: ' + ((curData.error && curData.error.message) || cur.status) }) };
+      const low = e => String(e || '').trim().toLowerCase();
+      const removeSet = new Set((reqBody.remove || []).map(low));
+      const list = (curData.attendees || []).filter(a => !removeSet.has(low(a.email)));
+      const have = new Set(list.map(a => low(a.email)));
+      const added = [];
+      (reqBody.add || []).map(low).filter(Boolean).forEach(e => { if (!have.has(e)) { list.push({ email: e }); have.add(e); added.push(e); } });
+      const removed = (curData.attendees || []).filter(a => removeSet.has(low(a.email))).map(a => low(a.email));
+      if (!added.length && !removed.length) return { statusCode: 200, body: JSON.stringify({ ok: true, eventId: reqBody.eventId, added, removed }) };
+      const up = await fetch(url + '?sendUpdates=all', { method: 'PATCH', headers: auth, body: JSON.stringify({ attendees: list }) });
+      const upData = await up.json().catch(() => ({}));
+      if (!up.ok) return { statusCode: 502, body: JSON.stringify({ error: (upData.error && upData.error.message) || up.status + ' Calendar API error' }) };
+      return { statusCode: 200, body: JSON.stringify({ ok: true, eventId: reqBody.eventId, added, removed }) };
+    }
+
     // action: 'sync' — edit existing calendar events instead of sending new ones.
     //   keep:  every assignment that should stay on its event
     //          [{ assignmentId, email, from, till, calendarType, eventId?, lookupEmail? }]
