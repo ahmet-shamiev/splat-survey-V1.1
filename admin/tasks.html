@@ -49,6 +49,11 @@
   .chip.new { background:#e7f6ec; color:#1f6b3a; }
   .chip button { cursor:pointer; border:none; background:rgba(0,0,0,0.06); color:inherit; width:20px; height:20px; border-radius:50%; font-size:13px; line-height:1; }
   .chip.off { background:#f7eded; color:#a05252; text-decoration:line-through; }
+  /* Calendar pill and Google status */
+  .cpill { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:2px 10px 2px 8px; font-size:12px; font-weight:800; white-space:nowrap; }
+  .cpill i { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .gs { display:inline-flex; align-items:center; gap:4px; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .gs-wait { background:#F1F5F9; color:#475569; } .gs-ok { background:#E9FDFC; color:#08605C; } .gs-err { background:#FEF2F2; color:#B91C1C; cursor:help; }
   /* Event days in Task details */
   .ed-chip { display:inline-flex; align-items:center; gap:8px; border:1px solid #E2E8F0; border-radius:6px; padding:5px 6px 5px 10px; font-size:13px; font-weight:700; background:#fff; }
   .ed-chip .d { font-family:'JetBrains Mono',monospace; font-size:12.5px; }
@@ -318,7 +323,7 @@ function render() {
   const PILL = { needs: ['Needs dates', '#fdf1e7', '#9a6234'], staff: ['Needs staff', '#fff4dc', '#8a6410'], ready: ['Ready', '#e7f6ec', '#1f6b3a'] };
   list.innerHTML = shown.map(t => {
     const g = groupOf(t), days = activeDays(t), p = PILL[g], open = state.open.has(t.id);
-    const cal = days[0] && window.calendarOf(days[0].calendarType);
+    const cal = taskCal(t);
     const summary = days.length
       ? days.length + ' event day' + (days.length === 1 ? '' : 's') + ' · ' + fmtDay(days[0].date) + (days.length > 1 ? ' to ' + fmtDay(days[days.length - 1].date) : '') +
         ' · ' + days.filter(e => e.staff).length + ' of ' + days.length + ' staffed'
@@ -326,7 +331,7 @@ function render() {
     const rows = days.map(e => '<div class="day"><div style="font-weight:600">' + esc(fmtDay(e.date)) + '</div>' +
       '<div style="font-family:\'JetBrains Mono\',monospace;color:#475569">' + esc(fmtTime(e.start)) + (e.end ? ' to ' + esc(fmtTime(e.end)) : '') + '</div>' +
       '<div style="color:#475569">' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;justify-content:space-between"><span class="pill" style="background:' + (e.staff ? '#eef2f7' : '#fdf1e7') + ';color:' + (e.staff ? '#4a5b73' : '#9a6234') + '">' + (e.staff ? e.staff + ' staff' : 'No staff') + '</span>' +
+      '<div style="display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap"><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill" style="background:' + (e.staff ? '#eef2f7' : '#fdf1e7') + ';color:' + (e.staff ? '#4a5b73' : '#9a6234') + '">' + (e.staff ? e.staff + ' staff' : 'No staff') + '</span>' + gStatus(e, cal) + '</span>' +
         '<button type="button" class="f-clear" data-rmday="' + t.id + '|' + e.date + '" aria-label="Remove ' + esc(fmtDay(e.date)) + '">Remove</button></div></div>').join('');
     // Task "Dates" (Airtable) and its active events should be the same days. Show a fix when they aren't.
     const evDays = [...new Set(days.map(e => e.date).filter(Boolean))].sort(), tDays = t.taskDates || [];
@@ -339,7 +344,7 @@ function render() {
       '</div>';
     return '<div class="card"><div style="min-width:0">' +
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="pill" style="background:' + p[1] + ';color:' + p[2] + '">' + p[0] + '</span>' +
-        (cal ? '<span class="pill" style="background:' + cal.tint + ';color:' + cal.color + '">' + esc(cal.name) + '</span>' : '') +
+        calPill(t) +
         (t.booking ? '<span style="font-size:12px;color:#64748B">Booking: ' + esc(t.booking) + '</span>' : '') + '</div>' +
       '<div style="font-size:16px;font-weight:600">' + esc(t.name) + '</div>' +
       (t.details ? '<div style="font-size:13px;color:#475569;margin-top:4px;line-height:1.5">' + esc(t.details) + '</div>' : '') +
@@ -353,7 +358,7 @@ function render() {
       syncBox +
       (open && days.length ? '<div class="days">' + rows + '</div>' : '') +
       '</div><div style="display:flex;flex-direction:column;gap:8px">' +
-      '<button class="btn" data-schedule="' + t.id + '">' + (days.length ? 'Edit days' : 'Choose days') + '</button>' +
+      (isKit(t) && !days.length ? '' : '<button class="btn" data-schedule="' + t.id + '">' + (days.length ? 'Edit days' : 'Choose days') + '</button>') +
       '<button class="btn-ghost" data-details="' + t.id + '">Task details</button>' +
       '</div></div>';
   }).join('');
@@ -508,6 +513,23 @@ function renderMarkdown(src) {
 }
 
 // ---------- Task details pop-up: the Airtable Task fields, editable here ----------
+// ---- Calendar pill and Google status ----
+// A Slime Kit task never gets event days or a calendar.
+const isKit = t => /slime\s*kit\s*$/i.test(String(t.name || '').trim());
+// The Task's own Calendar Type first; older tasks without one fall back to their first day's calendar.
+const taskCal = t => window.calendarOf(t.calendarType) || (activeDays(t)[0] && window.calendarOf(activeDays(t)[0].calendarType)) || null;
+function calPill(t) {
+  const c = taskCal(t);
+  return c ? '<span class="cpill" style="background:' + c.tint + ';color:' + c.color + '"><i style="background:' + c.color + '"></i>' + esc(c.name) + '</span>'
+    : '<span class="cpill" style="background:#F1F5F9;color:#64748B"><i style="background:#94A3B8"></i>No calendar</span>';
+}
+// One event day: in Google, waiting, or a sync error (message on hover).
+function gStatus(e, cal) {
+  if (e.syncError) return '<span class="gs gs-err" title="' + esc(e.syncError) + '">! Sync error</span>';
+  if (e.googleId) return '<span class="gs gs-ok">✓ In Google</span>';
+  if (!cal) return '<span class="gs gs-wait">No calendar</span>';
+  return '<span class="gs gs-wait">◷ ' + (!e.date ? 'Waiting for date' : !e.start || !e.end ? 'Waiting for times' : 'Waiting for Google') + '</span>';
+}
 // opts: { editDays: open the calendar right away, dates: the days to start with (null = the task's own) }
 function openDetails(task, opts = {}) {
   const days = activeDays(task), first = days[0] || {};
@@ -519,30 +541,32 @@ function openDetails(task, opts = {}) {
     // Event days: the chosen days, compared with the saved ones (had) when you save.
     ed: { editing: !!opts.editDays, had, dates: new Set(opts.dates || had),
       start: first.start || '', end: first.end || '', limit: first.limit ? String(first.limit) : '',
-      calendar: (window.calendarOf(first.calendarType) || {}).value || '', brief: first.brief || '',
+      calendar: (window.calendarOf(first.calendarType) || taskCal(task) || {}).value || '', brief: first.brief || '',
       y: +start.slice(0, 4), mo: +start.slice(5, 7) - 1,
-      start0: first.start || '', end0: first.end || '', limit0: first.limit ? String(first.limit) : '', calendar0: (window.calendarOf(first.calendarType) || {}).value || '' } };
+      start0: first.start || '', end0: first.end || '', limit0: first.limit ? String(first.limit) : '', calendar0: (window.calendarOf(first.calendarType) || taskCal(task) || {}).value || '' } };
   renderDetails();
 }
 // Sign-ups and staff for a saved day of the task.
-function dayInfo(task, iso) { const e = activeDays(task).find(x => x.date === iso); return e ? { users: e.users || 0, staff: e.staff || 0 } : { users: 0, staff: 0 }; }
+function dayInfo(task, iso) { const e = activeDays(task).find(x => x.date === iso); return e ? { users: e.users || 0, staff: e.staff || 0, google: !!e.googleId, ev: e } : { users: 0, staff: 0, google: false }; }
 function daysChanged(ed) {
   const now = [...ed.dates].sort();
   return now.join() !== ed.had.join() || (now.length && (ed.start !== ed.start0 || ed.end !== ed.end0 || ed.limit !== ed.limit0 || ed.calendar !== ed.calendar0));
 }
 function eventDaysHTML(m) {
+  if (isKit(m.task) && !m.ed.had.length) return '<div class="sec"><span class="lbl">Event days</span><div style="font-size:13px;color:#64748B">Slime Kit tasks have no event days and are not sent to Google Calendar.</div></div>';
   const ed = m.ed, t = m.task, now = [...ed.dates].sort(), removed = ed.had.filter(d => !ed.dates.has(d));
   const added = now.filter(d => !ed.had.includes(d)), all = [...new Set(now.concat(removed))].sort();
   const tm = v => v ? fmtTime(v) : '';
   const summary = now.length ? now.length + (now.length === 1 ? ' day' : ' days') + (ed.start && ed.end ? ' · ' + tm(ed.start) + ' – ' + tm(ed.end) : '') + (ed.limit ? ' · limit ' + ed.limit : '') + (daysChanged(ed) ? ' · unsaved changes' : '') : 'No days yet';
   const chips = all.map(iso => {
-    const isNew = added.includes(iso), isOut = removed.includes(iso), i = dayInfo(t, iso), busy = i.users || i.staff;
-    const meta = isNew ? 'new' : isOut ? (busy ? (i.users ? i.users + ' signed up' : 'has staff') + ' · will be Inactive' : 'will be removed') : i.users ? i.users + ' signed up' : 'no sign-ups';
-    return '<span class="ed-chip' + (isNew ? ' new' : isOut ? ' out' : '') + '"><span class="d">' + esc(fmtDay(iso)) + '</span><span class="m' + (!isNew && busy ? ' su' : '') + '">' + esc(meta) + '</span>' +
+    const isNew = added.includes(iso), isOut = removed.includes(iso), i = dayInfo(t, iso), busy = i.users || i.staff || i.google;
+    const meta = isNew ? 'new' : isOut ? (busy ? (i.users ? i.users + ' signed up' : i.staff ? 'has staff' : 'in Google') + ' · will be Inactive' : 'will be removed') : i.users ? i.users + ' signed up' : 'no sign-ups';
+    return '<span class="ed-chip' + (isNew ? ' new' : isOut ? ' out' : '') + '"><span class="d">' + esc(fmtDay(iso)) + '</span><span class="m' + (!isNew && busy ? ' su' : '') + '">' + esc(meta) + '</span>' + (!isNew && !isOut && i.ev ? gStatus(i.ev, window.calendarOf(ed.calendar)) : '') +
       (ed.editing ? '<button type="button" data-ed-toggle="' + iso + '" aria-label="' + (isOut ? 'Keep ' : 'Remove ') + esc(fmtDay(iso)) + '">' + (isOut ? '↺' : '×') + '</button>' : '') + '</span>';
   }).join('');
   let h = '<div class="sec" style="' + (ed.editing ? 'border-color:#0B7A75' : '') + '"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center">' +
-    '<div><span class="lbl">Event days</span><div style="font-size:13px;color:#475569;margin-top:4px">' + esc(summary) + '</div></div>' +
+    '<div><span class="lbl">Event days</span><div style="font-size:13px;color:#475569;margin-top:4px">' + esc(summary) + '</div>' +
+      (window.calendarOf(ed.calendar) ? '<div style="font-size:12.5px;font-weight:700;margin-top:2px;color:' + window.calendarOf(ed.calendar).color + '">New days go to ' + esc(window.calendarOf(ed.calendar).name) + '</div>' : '<div style="font-size:12.5px;color:#9a6234;margin-top:2px">No calendar set: these days won’t go to Google</div>') + '</div>' +
     (ed.editing ? '' : '<button type="button" class="btn-ghost" id="ed-edit">' + (ed.had.length ? 'Edit days' : 'Choose days') + '</button>') + '</div>' +
     (all.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">' + chips + '</div>' : '<div style="font-size:13px;color:#94A3B8">No days chosen yet. The task has no events.</div>');
   if (ed.editing) {
@@ -560,8 +584,9 @@ function eventDaysHTML(m) {
     const timesOk = !now.length || (ed.start && ed.end && ed.end > ed.start);
     const plan = [];
     if (added.length) plan.push('<div style="color:#08605C">+ ' + added.length + ' new ' + (added.length === 1 ? 'day' : 'days') + ': ' + added.map(fmtDay).map(esc).join(', ') + '</div>');
-    removed.forEach(iso => { const i = dayInfo(t, iso); plan.push('<div style="color:' + (i.users || i.staff ? '#92400E' : '#475569') + '">− ' + esc(fmtDay(iso)) + ': ' + (i.users || i.staff ? (i.users ? i.users + ' signed up' : 'staff assigned') + ', so the event is set to Inactive, not deleted' : 'the event is deleted') + '</div>'); });
-    const warn = removed.some(iso => { const i = dayInfo(t, iso); return i.users || i.staff; });
+    removed.forEach(iso => { const i = dayInfo(t, iso), keep = i.users || i.staff || i.google;
+      plan.push('<div style="color:' + (keep ? '#92400E' : '#475569') + '">− ' + esc(fmtDay(iso)) + ': ' + (keep ? (i.users ? i.users + ' signed up' : i.staff ? 'staff assigned' : 'already in Google Calendar') + ', so the event is set to Inactive, not deleted' : 'the event is deleted') + '</div>'); });
+    const warn = removed.some(iso => { const i = dayInfo(t, iso); return i.users || i.staff || i.google; });
     h += '<div class="ed-wrap"><div class="ed-cal"><div class="hd"><button type="button" class="nav" id="ed-prev" aria-label="Previous month">‹</button><span>' + MON[ed.mo] + ' ' + ed.y + '</span><button type="button" class="nav" id="ed-next" aria-label="Next month">›</button></div>' +
       '<div class="ed-grid">' + ['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => '<span class="ed-wd">' + x + '</span>').join('') + cells + '</div>' +
       '<div style="display:flex;gap:12px;margin-top:8px;font-size:11.5px;color:#64748B"><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#0B7A75;vertical-align:-1px"></span> Chosen</span><span><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#F59E0B;vertical-align:1px"></span> Has sign-ups</span></div></div>' +
@@ -601,7 +626,7 @@ function renderDetails() {
   mount.innerHTML = '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Task details" style="max-width:860px">' +
     '<div style="padding:20px 24px 14px;border-bottom:1px solid #F1F5F9">' +
       '<div class="lbl" style="margin-bottom:6px">Task details</div>' +
-      '<div style="font-size:17px;font-weight:600;line-height:1.35">' + esc(t.name) + '</div>' +
+      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:17px;font-weight:600;line-height:1.35">' + esc(t.name) + '</span>' + calPill(t) + '</div>' +
       (t.booking ? '<div style="font-size:12px;color:#64748B;margin-top:4px">Booking: ' + esc(t.booking) + '</div>' : '') +
     '</div>' +
     '<div class="modal-body" style="padding:16px 24px;display:flex;flex-direction:column;gap:14px;overflow:auto">' +

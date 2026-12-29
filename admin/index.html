@@ -288,6 +288,7 @@ async function loadData(opts) {
       (IS_OPS || IS_DASH) ? getJSON(API + '?resource=office').catch(err => ({ error: err.message })) : Promise.resolve({ office: [] })
     ]);
     ALL_EVENTS = ev.events || [];
+    ZAP_SYNC = !!ev.zapSync;
     EVENTS = ALL_EVENTS.filter(inPage);
     STAFF = st.staff || [];
     state.officeError = of.error || null;
@@ -334,6 +335,14 @@ const monthLabel = iso => validISO(iso) ? new Date(iso + 'T12:00:00').toLocaleDa
 // Signed-up count: "Track Users Count", or the number of signed-up emails if that is higher
 // (the count field can lag behind or be empty while emails are already linked).
 const signedCount = e => Math.max(Number(e.usersCount) || 0, (e.signedEmails || []).length);
+// Google Calendar status of an event (Google Event ID and Google Sync Error are filled by Zapier).
+function gStatus(e) {
+  const base = 'font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap';
+  if (e.syncError) return '<div title="' + esc(e.syncError) + '" style="' + base + ';background:#FEF2F2;color:#B91C1C;cursor:help">! Sync error</div>';
+  if (e.googleId) return '<div style="' + base + ';background:#E9FDFC;color:#08605C">✓ In Google</div>';
+  const why = !e.date ? 'Waiting for date' : !e.start || !e.end ? 'Waiting for times' : !e.calendarType ? 'No calendar' : 'Waiting for Google';
+  return '<div style="' + base + ';background:#F1F5F9;color:#475569">◷ ' + why + '</div>';
+}
 function slotsPill(e) {
   const count = signedCount(e), limit = Number(e.limit) || 0;
   const signed = count + ' signed up';
@@ -404,6 +413,7 @@ function render() {
             ${e.start ? `<div style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;color:#475569;font-family:'JetBrains Mono',monospace"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>${esc(fmtClock(e.start))}${e.end ? '–' + esc(fmtClock(e.end)) : ''}</div>` : ''}
             ${(e.dateIds || []).length > 1 ? '<div style="font-size:12px;color:#64748B">+' + ((e.dateIds || []).length - 1) + ' more date' + ((e.dateIds || []).length > 2 ? 's' : '') + '</div>' : ''}
             <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:#e4f7ec;color:#2f7a52">Active</div>
+            ${gStatus(e)}
           </div>
           <div style="font-size:16px;font-weight:600;line-height:1.35;letter-spacing:-0.01em">${esc(e.title)}</div>
           <div style="font-size:13px;color:#64748B;margin-top:4px">${esc(meta)}</div>
@@ -716,6 +726,8 @@ const keepItem = (a, before) => ({
 });
 const touchItem = b => ({ ref: b.id, calendarType: b.cal, eventId: b.calEventId || '', lookupEmail: b.email });
 
+// The Zapier Google sync is live (GOOGLE_SYNC_LIVE=true): each event has ONE Google event and staff are its guests.
+let ZAP_SYNC = false;
 async function inviteCall(payload) {
   const res = await fetch('/.netlify/functions/send-invite', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
@@ -751,7 +763,7 @@ async function confirmAssign() {
   const d = diffRows(ev, state.rows);
   if (!d.updates && !d.invites) { closeModal(); toast('No changes.'); return; }
   // Calendar invites need a day; stop before anything is saved.
-  if (!validISO(ev.date)) { toast('This event has no date yet. Add the date in Airtable first, then assign staff.'); return; }
+  if (!validISO(ev.date) && !ZAP_SYNC) { toast('This event has no date yet. Add the date in Airtable first, then assign staff.'); return; }
 
   // Build the new assignment list; keep the row ↔ item link so diff kinds carry over.
   const item = new Map();
@@ -800,6 +812,7 @@ async function confirmAssign() {
   }
 
   const idsBefore = new Map(next.map(a => [a, a.calEventId]));
+  if (ZAP_SYNC) { await guestsSync(ev, d, next, { created, retimed, swapped, moved, before }); render(); await saveEventIds(next.filter(a => a.id && a.calEventId && a.calEventId !== idsBefore.get(a))); return; }
   const invites = [...created, ...moved];
 
   // 1. Edit existing invites: hours changed, person swapped, removed, or moved off a calendar.
@@ -845,6 +858,39 @@ async function confirmAssign() {
   [...retimed, ...swapped].forEach(a => { if (!invites.includes(a)) { a.invited = true; INVITED.add(a.id); } });
   render();
   await saveEventIds(next.filter(a => a.id && a.calEventId && a.calEventId !== idsBefore.get(a)));
+}
+
+// With the Zapier sync live: staff are guests on the event's one Google event (Google Event ID).
+// No event of their own is created. Assignments that already have their OWN Google event (made before
+// the switch) keep it: their changes still go through the old sync, so nothing in Google changes for them.
+async function guestsSync(ev, d, next, x) {
+  const gid = ev.googleId || '';
+  const legacy = b => !!(b && b.calEventId && b.calEventId !== gid);
+  const add = [...x.created, ...x.swapped].map(a => a.email).filter(Boolean);
+  const remove = d.removed.filter(b => !legacy(b)).map(b => b.email)
+    .concat(x.swapped.filter(a => !legacy(x.before(a))).map(a => x.before(a).email)).filter(Boolean);
+  if (gid && (add.length || remove.length)) {
+    toast('Updating guests on the Google event…');
+    try {
+      const r = await inviteCall({ action: 'guests', calendarType: ev.calendarType, eventId: gid, add, remove });
+      [...x.created, ...x.swapped].forEach(a => { a.calEventId = gid; a.invited = true; if (a.id) INVITED.add(a.id); });
+      toast('Google event updated' + (r.added && r.added.length ? ' · invited ' + r.added.join(', ') : '') + (r.removed && r.removed.length ? ' · removed ' + r.removed.join(', ') : ''));
+    } catch (err) { toast('Guest update failed: ' + err.message); console.error('[guests]', err); }
+  } else if (!gid && (add.length || remove.length)) {
+    toast('Saved. Staff are invited when this event is added to Google Calendar.');
+  }
+  // Old personal invites: removed, swapped or retimed people who still have their own Google event.
+  const legacyTouch = [...x.retimed, ...x.swapped, ...x.moved].filter(a => legacy(x.before(a))).map(a => touchItem(x.before(a)))
+    .concat(d.removed.filter(legacy).map(touchItem));
+  if (legacyTouch.length) {
+    const cals = new Set(legacyTouch.map(t => t.calendarType));
+    const keep = next.filter(a => a.id && legacy(x.before(a)) && !x.swapped.includes(a) && !x.moved.includes(a) && cals.has(a.cal)).map(a => keepItem(a, x.before(a)));
+    try {
+      const data = await syncCalendar(ev, keep, legacyTouch);
+      next.forEach(a => { if (data.resolved[a.id]) a.calEventId = data.resolved[a.id]; });
+      if (data.errors.length) toast('Calendar: ' + data.errors.join(' | '));
+    } catch (err) { toast('Calendar update failed: ' + err.message); console.error('[calendar-sync]', err); }
+  }
 }
 
 // ---------- Office work (OPS only, no event) ----------
