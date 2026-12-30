@@ -86,6 +86,8 @@ const BRIEF_FIELD = process.env.AIRTABLE_BRIEF_FIELD || 'Summarized Text';
 // Google Calendar sync (filled by Zapier): the Google event's ID, and the error when a sync step fails.
 const GOOGLE_ID_FIELD = process.env.AIRTABLE_GOOGLE_ID_FIELD || 'Google Event ID';
 const SYNC_ERROR_FIELD = process.env.AIRTABLE_SYNC_ERROR_FIELD || 'Google Sync Error';
+// "Banner" checkbox on Events: an all-day event in Google Calendar, no start or end time needed.
+const BANNER_FIELD = process.env.AIRTABLE_BANNER_FIELD || 'Banner';
 // Which calendar each booked service goes to (names of records in the Calendar Types table).
 // Residencies -> After School; Pop-Up and Slime Party -> SDW; Slime Kit and anything else -> none.
 const CAL_AFTER_SCHOOL = process.env.CALENDAR_AFTER_SCHOOL || 'After School Calendar';
@@ -163,6 +165,7 @@ async function getEvents() {
       calendarType: calOf.get(r.id) || '',
       googleId: String(f(r, GOOGLE_ID_FIELD) || '').trim(),
       syncError: String(f(r, SYNC_ERROR_FIELD) || '').trim(),
+      banner: !!f(r, BANNER_FIELD),
       start: (timeOf.get(r.id) || {}).start || '',
       end: (timeOf.get(r.id) || {}).end || '',
       slots: Number(f(r, 'Available Slots')) || 0,
@@ -384,7 +387,7 @@ async function getDateOptions() {
 // Save Status, "Event Users Limit" and/or linked Dates from the "Edit event" pop-up.
 // limit: a whole number, or null / 0 for no limit.
 async function updateEventSettings(payload) {
-  const { eventId, status, limit, dateIds, start, end, dateIso } = payload;
+  const { eventId, status, limit, dateIds, start, end, dateIso, banner } = payload;
   if (!eventId) throw Object.assign(new Error('eventId is required'), { status: 400 });
   const fields = {};
   if (status !== undefined) {
@@ -413,6 +416,12 @@ async function updateEventSettings(payload) {
       throw Object.assign(new Error('Choose the date first, then the time'), { status: 400 });
     fields[EVENT_START] = s ? timeValue(shape.startType, dateIso, s) : null;
     fields[EVENT_END] = e ? timeValue(shape.endType, dateIso, e) : null;
+  }
+  if (banner !== undefined) {
+    const evT = findTable(await baseMeta(), T_EVENTS);
+    const bf = evT && evT.fields.find(x => x.name === BANNER_FIELD);
+    if (!bf) throw Object.assign(new Error('Add a checkbox field "' + BANNER_FIELD + '" to the Events table first.'), { status: 400 });
+    fields[BANNER_FIELD] = !!banner;
   }
   if (!Object.keys(fields).length) return { ok: true };
   try {
