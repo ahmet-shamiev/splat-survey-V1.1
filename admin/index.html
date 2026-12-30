@@ -1326,7 +1326,10 @@ function renderEditEvent() {
   const bannerChanged = m.banner !== !!e.banner;
   const timesBad = !m.banner && ((m.start && !m.end) || (!m.start && m.end) || (m.start && m.end && m.end <= m.start));
   // "Apply to all assigned staff": offered when the time changes and the event has staff.
-  const canApplyAll = timeChanged && !m.banner && m.start && m.end && (e.assignments || []).length > 0;
+  // Shown on every event with staff (not only after a change), so the Admin sees it before editing the time.
+  const nStaff = (e.assignments || []).length;
+  const showApplyAll = !m.banner && nStaff > 0;
+  const canApplyAll = showApplyAll && timeChanged && m.start && m.end;
   const changes = [];
   if (datesChanged) changes.push('Date → ' + (chosen[0] && chosen[0].iso ? fmtDate(chosen[0].iso) : 'none'));
   if (bannerChanged) changes.push(m.banner ? 'Banner (all day)' : 'Banner off');
@@ -1373,10 +1376,10 @@ function renderEditEvent() {
           <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#64748B">Ends</span><input type="time" data-time="end" value="${esc(m.end)}" style="padding:10px 12px;font-size:14px;border:1px solid #E2E8F0;border-radius:6px;font-family:inherit;color:#0F172A"></label>
         </div>
         ${timesBad ? '<div style="font-size:13px;color:#a05252">' + (m.start && m.end ? 'End time must be after the start time.' : 'Set both the start and the end time.') + '</div>' : ''}
-        ${canApplyAll ? `<label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;background:#F8FAFC;border-radius:6px;padding:10px 12px">
+        ${showApplyAll ? `<label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;background:#F8FAFC;border-radius:6px;padding:10px 12px">
           <input type="checkbox" data-applyall ${m.applyAll ? 'checked' : ''} style="width:18px;height:18px;accent-color:#0B7A75;margin:1px 0 0">
-          <span><span style="font-size:14px;font-weight:700">Apply to all assigned staff (${e.assignments.length})</span><span style="display:block;font-size:12px;color:#64748B;margin-top:2px">${m.applyAll ? 'Everyone’s hours become ' + esc(fmtClock(m.start)) + '–' + esc(fmtClock(m.end)) + '. Their calendar invites move too.' : 'Each person keeps their own hours. Only the event time changes.'}</span></span>
-        </label>` : ''}
+          <span><span style="font-size:14px;font-weight:700">Apply to all assigned staff (${nStaff})</span><span data-applyhint style="display:block;font-size:12px;color:#64748B;margin-top:2px">${!m.applyAll ? 'Each person keeps their own hours. Only the event time changes.' : canApplyAll ? 'Everyone’s hours become ' + esc(fmtClock(m.start)) + '–' + esc(fmtClock(m.end)) + '. Their calendar invites move too.' : 'When you change the time, everyone’s hours and calendar invites change with it.'}</span></span>
+        </label>` : '<div style="font-size:12px;color:#94A3B8">No staff assigned yet, so only the event time changes.</div>'}
       </section>
 
       <section class="ee-sec">
