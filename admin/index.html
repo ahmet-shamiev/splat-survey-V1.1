@@ -340,7 +340,7 @@ function gStatus(e) {
   const base = 'font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap';
   if (e.syncError) return '<div title="' + esc(e.syncError) + '" style="' + base + ';background:#FEF2F2;color:#B91C1C;cursor:help">! Sync error</div>';
   if (e.googleId) return '<div style="' + base + ';background:#E9FDFC;color:#08605C">✓ In Google</div>';
-  const why = !e.date ? 'Waiting for date' : !e.start || !e.end ? 'Waiting for times' : !e.calendarType ? 'No calendar' : 'Waiting for Google';
+  const why = !e.date ? 'Waiting for date' : !e.banner && (!e.start || !e.end) ? 'Waiting for times' : !e.calendarType ? 'No calendar' : 'Waiting for Google';
   return '<div style="' + base + ';background:#F1F5F9;color:#475569">◷ ' + why + '</div>';
 }
 function slotsPill(e) {
@@ -410,7 +410,8 @@ function render() {
         <div style="flex:1;min-width:260px">
           <div style="display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:6px">
             <div style="font-size:13px;font-weight:600;color:#0B7A75;font-family:'JetBrains Mono',monospace">${esc(fmtDate(e.date))}</div>
-            ${e.start ? `<div style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;color:#475569;font-family:'JetBrains Mono',monospace"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>${esc(fmtClock(e.start))}${e.end ? '–' + esc(fmtClock(e.end)) : ''}</div>` : ''}
+            ${e.banner ? '<div style="font-size:12px;font-weight:700;color:#0B7A75;background:#E9FDFC;border-radius:4px;padding:2px 8px">All day · Banner</div>' : ''}
+            ${e.start && !e.banner ? `<div style="display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;color:#475569;font-family:'JetBrains Mono',monospace"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>${esc(fmtClock(e.start))}${e.end ? '–' + esc(fmtClock(e.end)) : ''}</div>` : ''}
             ${(e.dateIds || []).length > 1 ? '<div style="font-size:12px;color:#64748B">+' + ((e.dateIds || []).length - 1) + ' more date' + ((e.dateIds || []).length > 2 ? 's' : '') + '</div>' : ''}
             <div class="pill" style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;border-radius:4px;background:#e4f7ec;color:#2f7a52">Active</div>
             ${gStatus(e)}
@@ -1247,7 +1248,7 @@ const STATUS_HELP = {
 let DATE_OPTIONS = null;   // [{ id, iso }] date records from today on, loaded once
 let DATE_OPTIONS_ERR = '';
 async function openEditEvent(e) {
-  state.editEvent = { e, status: e.status || 'Active', limit: Number(e.limit) || 0, dateIds: [...(e.dateIds || [])], start: e.start || '', end: e.end || '', dateOpen: false, busy: false, err: '' };
+  state.editEvent = { e, status: e.status || 'Active', limit: Number(e.limit) || 0, dateIds: [...(e.dateIds || [])], start: e.start || '', end: e.end || '', banner: !!e.banner, applyAll: true, dateOpen: false, busy: false, err: '' };
   renderEditEvent();
   if (!DATE_OPTIONS) {
     getJSON(API + '?resource=date-options')
@@ -1322,10 +1323,14 @@ function renderEditEvent() {
   }
 
   const timeChanged = m.start !== (e.start || '') || m.end !== (e.end || '');
-  const timesBad = (m.start && !m.end) || (!m.start && m.end) || (m.start && m.end && m.end <= m.start);
+  const bannerChanged = m.banner !== !!e.banner;
+  const timesBad = !m.banner && ((m.start && !m.end) || (!m.start && m.end) || (m.start && m.end && m.end <= m.start));
+  // "Apply to all assigned staff": offered when the time changes and the event has staff.
+  const canApplyAll = timeChanged && !m.banner && m.start && m.end && (e.assignments || []).length > 0;
   const changes = [];
   if (datesChanged) changes.push('Date → ' + (chosen[0] && chosen[0].iso ? fmtDate(chosen[0].iso) : 'none'));
-  if (timeChanged) changes.push('Time → ' + (m.start ? m.start + '–' + m.end : 'none'));
+  if (bannerChanged) changes.push(m.banner ? 'Banner (all day)' : 'Banner off');
+  if (timeChanged) changes.push('Time → ' + (m.start ? m.start + '–' + m.end : 'none') + (canApplyAll && m.applyAll ? ' for all staff' : ''));
   if (m.status !== startStatus) changes.push('Status → ' + m.status);
   if (m.limit !== startLimit) changes.push('Limit → ' + (m.limit || 'none'));
   const preview = slotsPill({ usersCount: signed, signedEmails: emails, limit: m.limit });
@@ -1359,11 +1364,19 @@ function renderEditEvent() {
 
       <section class="ee-sec">
         ${secHead(ICON_TIME, 'Time', 'Saved to “Event Start Time” and “Event End Time”. New York time.')}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;border:1px solid ${m.banner ? '#0B7A75' : '#E2E8F0'};background:${m.banner ? '#E9FDFC' : '#fff'};border-radius:6px;padding:10px 12px">
+          <input type="checkbox" data-banner ${m.banner ? 'checked' : ''} style="width:18px;height:18px;accent-color:#0B7A75;margin:1px 0 0">
+          <span><span style="font-size:14px;font-weight:700">Banner</span><span style="display:block;font-size:12px;color:#64748B;margin-top:2px">Shows all day on the date in Google Calendar, with no start or end time.</span></span>
+        </label>
+        <div style="display:${m.banner ? 'none' : 'grid'};grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
           <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#64748B">Starts</span><input type="time" data-time="start" value="${esc(m.start)}" style="padding:10px 12px;font-size:14px;border:1px solid #E2E8F0;border-radius:6px;font-family:inherit;color:#0F172A"></label>
           <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#64748B">Ends</span><input type="time" data-time="end" value="${esc(m.end)}" style="padding:10px 12px;font-size:14px;border:1px solid #E2E8F0;border-radius:6px;font-family:inherit;color:#0F172A"></label>
         </div>
         ${timesBad ? '<div style="font-size:13px;color:#a05252">' + (m.start && m.end ? 'End time must be after the start time.' : 'Set both the start and the end time.') + '</div>' : ''}
+        ${canApplyAll ? `<label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;background:#F8FAFC;border-radius:6px;padding:10px 12px">
+          <input type="checkbox" data-applyall ${m.applyAll ? 'checked' : ''} style="width:18px;height:18px;accent-color:#0B7A75;margin:1px 0 0">
+          <span><span style="font-size:14px;font-weight:700">Apply to all assigned staff (${e.assignments.length})</span><span style="display:block;font-size:12px;color:#64748B;margin-top:2px">${m.applyAll ? 'Everyone’s hours become ' + esc(fmtClock(m.start)) + '–' + esc(fmtClock(m.end)) + '. Their calendar invites move too.' : 'Each person keeps their own hours. Only the event time changes.'}</span></span>
+        </label>` : ''}
       </section>
 
       <section class="ee-sec">
@@ -1440,6 +1453,10 @@ function renderEditEvent() {
       m.err = ''; renderEditEvent();
     };
   });
+  const bannerCb = mount.querySelector('[data-banner]');
+  if (bannerCb) bannerCb.onchange = () => { m.banner = bannerCb.checked; m.err = ''; renderEditEvent(); };
+  const allCb = mount.querySelector('[data-applyall]');
+  if (allCb) allCb.onchange = () => { m.applyAll = allCb.checked; renderEditEvent(); };
   mount.querySelectorAll('[data-time]').forEach(inp => {
     inp.onchange = () => { m[inp.dataset.time] = inp.value; m.err = ''; renderEditEvent(); };
   });
@@ -1463,6 +1480,7 @@ function renderEditEvent() {
     if (m.status !== startStatus) body.status = m.status;
     if (m.limit !== startLimit) body.limit = m.limit || null;
     if (datesChanged) body.dateIds = m.dateIds;
+    if (bannerChanged) body.banner = m.banner;
     // A new date moves the stored start / end too, so the time is sent with it.
     if ((timeChanged || datesChanged) && (m.start || timeChanged)) {
       body.start = m.start; body.end = m.end;
@@ -1470,7 +1488,8 @@ function renderEditEvent() {
     }
     try {
       await getJSON(API + '?resource=event-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      e.status = m.status; e.limit = m.limit; e.start = m.start; e.end = m.end;
+      const applyAll = canApplyAll && m.applyAll;
+      e.status = m.status; e.limit = m.limit; e.start = m.start; e.end = m.end; e.banner = m.banner;
       if (datesChanged) {
         e.dateIds = [...m.dateIds];
         e.dates = e.dateIds.map(id => isoOf.get(id) || '');
@@ -1488,12 +1507,45 @@ function renderEditEvent() {
       } else toast('Saved to Airtable.');
       closeEditEvent();
       render();
+      if (applyAll) await applyTimeToStaff(e, m.start, m.end);
     } catch (err) {
       m.busy = false; m.err = 'Could not save: ' + err.message;
       renderEditEvent();
       console.error('[event-settings]', err);
     }
   };
+}
+
+// "Apply to all assigned staff": every assignment of the event gets the new hours (From / Till / Duration),
+// and personal Google invites (from before the one-event sync) move to the new time too.
+// With the one-event sync live, the shared Google event already moved: guests need nothing else.
+async function applyTimeToStaff(ev, start, end) {
+  const toObj = hm => { const [H, M] = hm.split(':').map(Number); return { h: H % 12 || 12, m: M, ap: H >= 12 ? 'pm' : 'am' }; };
+  const from = toObj(start), till = toObj(end);
+  const list = (ev.assignments || []).filter(a => a.id);
+  if (!list.length) return;
+  const before = list.map(a => ({ ...a }));
+  list.forEach(a => { a.from = { ...from }; a.till = { ...till }; });
+  render();
+  toast('Updating hours for ' + list.length + ' staff…');
+  try {
+    await getJSON(API + '?resource=assignments', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates: list.map((a, i) => ({ id: a.id, from: fmtTime(a.from), till: fmtTime(a.till), minutes: span(a), hoursChanged: span(before[i]) !== span(a) })) }) });
+  } catch (err) { toast('Hours not saved: ' + err.message); console.error('[apply-all]', err); loadData({ silent: true }); return; }
+  // Personal invites: assignments whose Google event is their own (not the shared one).
+  const own = list.filter((a, i) => before[i].calEventId && (!ZAP_SYNC || before[i].calEventId !== ev.googleId));
+  if (own.length) {
+    try {
+      const touch = own.map((a, i) => touchItem(before[list.indexOf(a)]));
+      const cals = new Set(touch.map(t => t.calendarType));
+      const keep = list.filter(a => a.calEventId && cals.has(a.cal) && (!ZAP_SYNC || a.calEventId !== ev.googleId)).map(a => keepItem(a, before[list.indexOf(a)]));
+      const data = await syncCalendar(ev, keep, touch);
+      list.forEach(a => { if (data.resolved[a.id]) a.calEventId = data.resolved[a.id]; });
+      if (data.errors.length) toast('Calendar: ' + data.errors.join(' | '));
+      else toast('Hours and calendar invites updated for ' + list.length + ' staff.');
+    } catch (err) { toast('Hours saved, but invites not moved: ' + err.message); console.error('[apply-all sync]', err); }
+  } else toast('Hours updated for ' + list.length + ' staff.');
+  render();
 }
 
 document.getElementById('new-staff').onclick = () => { if (!state.loading) openStaff(); };
