@@ -327,7 +327,7 @@ function render() {
     const summary = days.length
       ? days.length + ' event day' + (days.length === 1 ? '' : 's') + ' · ' + fmtDay(days[0].date) + (days.length > 1 ? ' to ' + fmtDay(days[days.length - 1].date) : '') +
         ' · ' + days.filter(e => e.staff).length + ' of ' + days.length + ' staffed'
-      : 'No days chosen yet';
+      : t.taskDates && t.taskDates.length ? 'No events yet' : 'No days chosen yet';
     const rows = days.map(e => '<div class="day"><div style="font-weight:600">' + esc(fmtDay(e.date)) + '</div>' +
       '<div style="font-family:\'JetBrains Mono\',monospace;color:#475569">' + (e.banner ? 'All day · Banner' : esc(fmtTime(e.start)) + (e.end ? ' to ' + esc(fmtTime(e.end)) : '')) + '</div>' +
       '<div style="color:#475569">' + e.users + (e.limit ? ' of ' + e.limit : '') + ' signed up</div>' +
@@ -336,7 +336,13 @@ function render() {
     // Task "Dates" (Airtable) and its active events should be the same days. Show a fix when they aren't.
     const evDays = [...new Set(days.map(e => e.date).filter(Boolean))].sort(), tDays = t.taskDates || [];
     const inSync = evDays.length === tDays.length && evDays.every((d, i) => d === tDays[i]);
-    const syncBox = inSync || (!tDays.length && !evDays.length) ? '' :
+    // No events yet, but the Task's Dates field already has days (for example, the events were deleted in Airtable):
+    // not an error, just offer those days as the starting point.
+    const onlyTaskDates = !evDays.length && tDays.length;
+    const syncBox = inSync || (!tDays.length && !evDays.length) ? '' : onlyTaskDates ?
+      '<div style="margin-top:10px;background:#F0FDFA;border:1px solid #99F6E4;border-radius:6px;padding:10px 12px;font-size:13px;color:#115E59;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap">' +
+        '<span>The Task’s Dates field has ' + (tDays.length === 1 ? '1 day' : tDays.length + ' days') + ': ' + esc(tDays.map(fmtDay).join(', ')) + '. Choose days starts with ' + (tDays.length === 1 ? 'it' : 'them') + ' picked.</span>' +
+      '</div>' :
       '<div style="margin-top:10px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;padding:10px 12px;font-size:13px;color:#7a4a1c;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap">' +
         '<span><b>Dates don’t match.</b> Task Dates: ' + tDays.length + ' · Events: ' + evDays.length + '</span>' +
         (tDays.length ? '<button type="button" class="f-clear" data-sync="task|' + t.id + '">Use the Task Dates</button>' : '') +
@@ -363,7 +369,9 @@ function render() {
       '</div></div>';
   }).join('');
   list.querySelectorAll('[data-toggle]').forEach(a => a.onclick = e => { e.preventDefault(); const id = a.dataset.toggle; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); });
-  list.querySelectorAll('[data-schedule]').forEach(b => b.onclick = () => openDetails(state.tasks.find(t => t.id === b.dataset.schedule), { editDays: true }));
+  list.querySelectorAll('[data-schedule]').forEach(b => b.onclick = () => { const t = state.tasks.find(x => x.id === b.dataset.schedule);
+    // No events yet: start from the Task's own Dates, so the admin only adds the times and saves.
+    openDetails(t, { editDays: true, dates: !activeDays(t).length && (t.taskDates || []).length ? t.taskDates : null }); });
   list.querySelectorAll('[data-details]').forEach(b => b.onclick = () => openDetails(state.tasks.find(t => t.id === b.dataset.details)));
   // Remove one day: opens Edit days without it, the admin confirms with Save.
   list.querySelectorAll('[data-rmday]').forEach(b => b.onclick = () => {
