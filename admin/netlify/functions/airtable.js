@@ -88,6 +88,10 @@ const GOOGLE_ID_FIELD = process.env.AIRTABLE_GOOGLE_ID_FIELD || 'Google Event ID
 const SYNC_ERROR_FIELD = process.env.AIRTABLE_SYNC_ERROR_FIELD || 'Google Sync Error';
 // "Banner" checkbox on Events: an all-day event in Google Calendar, no start or end time needed.
 const BANNER_FIELD = process.env.AIRTABLE_BANNER_FIELD || 'Banner';
+// Title of a Banner (all-day) event in Google Calendar: "<name>, all day on <date>". Only <name> is typed by the Admin.
+const BANNER_TITLE_FIELD = process.env.AIRTABLE_BANNER_TITLE_FIELD || 'Banner Title';
+const BANNER_SUFFIX = ', all day on ';
+const bannerDate = iso => iso.slice(5, 7) + '-' + iso.slice(8, 10) + '-' + iso.slice(0, 4); // MM-DD-YYYY
 // Which calendar each booked service goes to (names of records in the Calendar Types table).
 // Residencies -> After School; Pop-Up and Slime Party -> SDW; Slime Kit and anything else -> none.
 const CAL_AFTER_SCHOOL = process.env.CALENDAR_AFTER_SCHOOL || 'After School Calendar';
@@ -792,7 +796,8 @@ async function eventsByIds(ids) {
     calendarType: String(r.fields['Calendar Type'] || '').split(',')[0].trim(),
     googleId: String(r.fields[GOOGLE_ID_FIELD] || '').trim(),
     syncError: String(r.fields[SYNC_ERROR_FIELD] || '').trim(),
-    banner: !!r.fields[BANNER_FIELD] && String(r.fields[BANNER_FIELD]) !== 'false'
+    banner: !!r.fields[BANNER_FIELD] && String(r.fields[BANNER_FIELD]) !== 'false',
+    bannerTitle: String(r.fields[BANNER_TITLE_FIELD] || '')
   }));
 }
 
@@ -991,6 +996,10 @@ async function scheduleTask(p) {
   const evT = findTable(await baseMeta(), T_EVENTS);
   const hasBanner = !!(evT && evT.fields.find(x => x.name === BANNER_FIELD));
   if (banner && !hasBanner) throw Object.assign(new Error('Add a checkbox field "' + BANNER_FIELD + '" to the Events table first.'), { status: 400 });
+  const hasBannerTitle = !!(evT && evT.fields.find(x => x.name === BANNER_TITLE_FIELD));
+  if (banner && !hasBannerTitle) throw Object.assign(new Error('Add a text field "' + BANNER_TITLE_FIELD + '" to the Events table first.'), { status: 400 });
+  const bannerName = String(p.bannerName || '').trim().replace(/,?\s*all day on .*$/i, '');
+  if (banner && !bannerName) throw Object.assign(new Error('Type the event name for the Banner'), { status: 400 });
   const task = await at(api(T_TASKS) + '/' + p.taskId);
   const bookingIds = [].concat(task.fields[shape.booking] || []);
   const existing = await eventsByIds([].concat(task.fields[TASK_EVENTS_LINK] || []));
@@ -1013,7 +1022,9 @@ async function scheduleTask(p) {
   else if ([].concat(task.fields['Calendar Type'] || []).length) common['Calendar Type'] = [].concat(task.fields['Calendar Type']);
   const fieldsFor = iso => ({ ...common,
     [EVENT_START]: banner ? null : timeValue(shape.startType, iso, start),
-    [EVENT_END]: banner ? null : timeValue(shape.endType, iso, end) });
+    [EVENT_END]: banner ? null : timeValue(shape.endType, iso, end),
+    // The date part is fixed: each day gets its own date. Timed days clear the title.
+    ...(hasBannerTitle ? { [BANNER_TITLE_FIELD]: banner ? bannerName + BANNER_SUFFIX + bannerDate(iso) : '' } : {}) });
 
   const toUpdate = [], toCreate = [];
   // One Date record per chosen day: the first record in the Date table with that exact date
