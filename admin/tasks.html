@@ -731,7 +731,7 @@ async function saveDetails() {
     }
     if (daysChanged(ed)) {
       const r = await getJSON(API + '?resource=task-schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskId: m.task.id, dates: [...ed.dates], start: ed.start || '10:00', end: ed.end || '11:00', banner: !!ed.banner,
+        body: JSON.stringify({ taskId: m.task.id, dates: [...ed.dates], start: ed.banner ? '' : (ed.start || '10:00'), end: ed.banner ? '' : (ed.end || '11:00'), banner: !!ed.banner,
           limit: ed.limit === '' ? null : Number(ed.limit), brief: ed.brief || m.desc || '', calendarType: ed.calendar || '' }) });
       notes.push([r.created ? r.created + ' event' + (r.created === 1 ? '' : 's') + ' created' : '', r.updated ? r.updated + ' updated' : '',
         r.deleted ? r.deleted + ' deleted' : '', r.deactivated ? r.deactivated + ' set to Inactive (had sign-ups or staff)' : ''].filter(Boolean).join(', ') || 'Days saved');
