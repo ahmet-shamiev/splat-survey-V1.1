@@ -791,7 +791,8 @@ async function eventsByIds(ids) {
     brief: String(r.fields[BRIEF_FIELD] || ''),
     calendarType: String(r.fields['Calendar Type'] || '').split(',')[0].trim(),
     googleId: String(r.fields[GOOGLE_ID_FIELD] || '').trim(),
-    syncError: String(r.fields[SYNC_ERROR_FIELD] || '').trim()
+    syncError: String(r.fields[SYNC_ERROR_FIELD] || '').trim(),
+    banner: !!r.fields[BANNER_FIELD] && String(r.fields[BANNER_FIELD]) !== 'false'
   }));
 }
 
@@ -978,13 +979,18 @@ async function scheduleTask(p) {
   if (!isId(p.taskId)) throw Object.assign(new Error('taskId is required'), { status: 400 });
   const dates = [...new Set((p.dates || []).map(String))].sort();
   if (dates.some(d => !/^\d{4}-\d{2}-\d{2}$/.test(d))) throw Object.assign(new Error('dates must look like 2027-01-05'), { status: 400 });
-  const start = hhmm(p.start), end = hhmm(p.end);
-  if (!start || !end) throw Object.assign(new Error('Start and end time are required'), { status: 400 });
-  if (end <= start) throw Object.assign(new Error('End time must be after the start time'), { status: 400 });
+  // Banner: an all-day day in Google Calendar. Only the date is needed, the times are cleared.
+  const banner = !!p.banner;
+  const start = banner ? '' : hhmm(p.start), end = banner ? '' : hhmm(p.end);
+  if (!banner && (!start || !end)) throw Object.assign(new Error('Start and end time are required'), { status: 400 });
+  if (!banner && end <= start) throw Object.assign(new Error('End time must be after the start time'), { status: 400 });
   const limit = p.limit === null || p.limit === '' || p.limit === undefined ? 0 : Number(p.limit);
   if (!Number.isInteger(limit) || limit < 0) throw Object.assign(new Error('User limit must be a whole number'), { status: 400 });
 
   const shape = await taskShape();
+  const evT = findTable(await baseMeta(), T_EVENTS);
+  const hasBanner = !!(evT && evT.fields.find(x => x.name === BANNER_FIELD));
+  if (banner && !hasBanner) throw Object.assign(new Error('Add a checkbox field "' + BANNER_FIELD + '" to the Events table first.'), { status: 400 });
   const task = await at(api(T_TASKS) + '/' + p.taskId);
   const bookingIds = [].concat(task.fields[shape.booking] || []);
   const existing = await eventsByIds([].concat(task.fields[TASK_EVENTS_LINK] || []));
@@ -1000,13 +1006,14 @@ async function scheduleTask(p) {
     'Category': ['multipleSelects', 'multipleRecordLinks'].includes(shape.categoryType) ? [TASK_EVENT_CATEGORY] : TASK_EVENT_CATEGORY
   };
   if (bookingIds.length) common[EVENT_BOOKING_LINK] = bookingIds;
+  if (hasBanner) common[BANNER_FIELD] = banner;
   if (String(p.brief || '').trim()) common[BRIEF_FIELD] = String(p.brief);
   if (p.calendarType) common['Calendar Type'] = [String(p.calendarType)];
   // No calendar chosen: the days get the Task's own Calendar Type (the same linked record).
   else if ([].concat(task.fields['Calendar Type'] || []).length) common['Calendar Type'] = [].concat(task.fields['Calendar Type']);
   const fieldsFor = iso => ({ ...common,
-    [EVENT_START]: timeValue(shape.startType, iso, start),
-    [EVENT_END]: timeValue(shape.endType, iso, end) });
+    [EVENT_START]: banner ? null : timeValue(shape.startType, iso, start),
+    [EVENT_END]: banner ? null : timeValue(shape.endType, iso, end) });
 
   const toUpdate = [], toCreate = [];
   // One Date record per chosen day: the first record in the Date table with that exact date
