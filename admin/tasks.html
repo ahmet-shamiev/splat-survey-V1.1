@@ -552,14 +552,18 @@ function openDetails(task, opts = {}) {
       calendar: (window.calendarOf(first.calendarType) || taskCal(task) || {}).value || '', brief: first.brief || '',
       y: +start.slice(0, 4), mo: +start.slice(5, 7) - 1,
       banner: !!first.banner, banner0: !!first.banner,
+      // Banner event name: only the name part is typed; ", all day on <date>" is added per day on save.
+      bname: bannerNameOf(first, task), bname0: bannerNameOf(first, task),
       start0: first.start || '', end0: first.end || '', limit0: first.limit ? String(first.limit) : '', calendar0: (window.calendarOf(first.calendarType) || taskCal(task) || {}).value || '' } };
   renderDetails();
 }
 // Sign-ups and staff for a saved day of the task.
 function dayInfo(task, iso) { const e = activeDays(task).find(x => x.date === iso); return e ? { users: e.users || 0, staff: e.staff || 0, google: !!e.googleId, ev: e } : { users: 0, staff: 0, google: false }; }
+function bannerNameOf(ev, task) { const s = String((ev && ev.bannerTitle) || '').replace(/,?\s*all day on .*$/i, '').trim(); return s || task.name || ''; }
+const bannerDate = iso => iso.slice(5, 7) + '-' + iso.slice(8, 10) + '-' + iso.slice(0, 4); // MM-DD-YYYY
 function daysChanged(ed) {
   const now = [...ed.dates].sort();
-  return now.join() !== ed.had.join() || (now.length && (ed.banner !== ed.banner0 || (!ed.banner && (ed.start !== ed.start0 || ed.end !== ed.end0)) || ed.limit !== ed.limit0 || ed.calendar !== ed.calendar0));
+  return now.join() !== ed.had.join() || (now.length && (ed.banner !== ed.banner0 || (ed.banner && ed.bname.trim() !== ed.bname0) || (!ed.banner && (ed.start !== ed.start0 || ed.end !== ed.end0)) || ed.limit !== ed.limit0 || ed.calendar !== ed.calendar0));
 }
 function eventDaysHTML(m) {
   if (isKit(m.task) && !m.ed.had.length) return '<div class="sec"><span class="lbl">Event days</span><div style="font-size:13px;color:#64748B">Slime Kit tasks have no event days and are not sent to Google Calendar.</div></div>';
@@ -590,7 +594,7 @@ function eventDaysHTML(m) {
         (past ? ' disabled' : ' data-ed-toggle="' + iso + '"') + ' aria-pressed="' + on + '" aria-label="' + esc(fmtDay(iso)) + (i2.users ? ', ' + i2.users + ' signed up' : '') + '">' + d.getUTCDate() + (i2.users && ed.had.includes(iso) ? '<i></i>' : '') + '</button>';
     }
     const cals = window.SPLAT_CALENDARS || [];
-    const timesOk = !now.length || ed.banner || (ed.start && ed.end && ed.end > ed.start);
+    const timesOk = !now.length || (ed.banner ? !!ed.bname.trim() : (ed.start && ed.end && ed.end > ed.start));
     const plan = [];
     if (added.length) plan.push('<div style="color:#08605C">+ ' + added.length + ' new ' + (added.length === 1 ? 'day' : 'days') + ': ' + added.map(fmtDay).map(esc).join(', ') + '</div>');
     const kept = now.filter(d => ed.had.includes(d));
@@ -605,12 +609,18 @@ function eventDaysHTML(m) {
         '<label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px">' +
           '<input type="checkbox" id="ed-banner"' + (ed.banner ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:#0B7A75;margin:1px 0 0">' +
           '<span><span style="font-size:14px;font-weight:700">Banner</span><span style="display:block;font-size:12px;color:#64748B;margin-top:2px">All day in Google Calendar. Only the date is needed, no start or end time.</span></span></label>' +
+        (ed.banner ? '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Google event name</span>' +
+          '<span style="display:flex;align-items:stretch;border:1px solid #CBD5E1;border-radius:8px;overflow:hidden;background:#fff">' +
+            '<input id="ed-bname" value="' + esc(ed.bname) + '" placeholder="Event name" style="flex:1;min-width:0;border:0;padding:10px 12px;font:inherit;font-size:14px;outline:none">' +
+            '<span style="display:flex;align-items:center;padding:0 12px;background:#F1F5F9;color:#64748B;font-size:13px;white-space:nowrap;border-left:1px solid #E2E8F0">, all day on ' + (now.length === 1 ? esc(bannerDate(now[0])) : 'each date') + '</span></span>' +
+          '<span id="ed-bhint" style="font-size:12px;color:#64748B">' + (!ed.bname.trim() ? '<span style="color:#a05252">Type the event name.</span>' :
+            now.length > 1 ? 'In Google: “' + esc(ed.bname.trim()) + ', all day on ' + esc(bannerDate(now[0])) + '”, and the same for each day.' : 'Only the name can be changed. “all day on” and the date are added for Google.') + '</span></label>' : '') +
         '<div class="grid2">' + (ed.banner ? '' : '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Starts</span><input class="inp" type="time" id="ed-start" value="' + esc(ed.start) + '"></label>' +
         '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Ends</span><input class="inp" type="time" id="ed-end" value="' + esc(ed.end) + '"></label>') +
         '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">User limit per day</span><input class="inp" inputmode="numeric" id="ed-limit" placeholder="No limit" value="' + esc(ed.limit) + '"></label>' +
         '<label style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Calendar</span><select class="inp" id="ed-cal"><option value="">Not set</option>' +
           cals.map(c => '<option value="' + esc(c.value) + '"' + (c.value === ed.calendar ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label></div>' +
-        (!timesOk ? '<div style="font-size:12px;color:#a05252">' + (ed.start && ed.end ? 'End time must be after the start time.' : 'Set the start and end time.') + '</div>' : '<div style="font-size:12px;color:#64748B">' + (ed.banner ? 'Every day is all day, with the same limit.' : 'Same time and limit for every day.') + ' Each day is one event linked to this task.</div>') +
+        (!timesOk ? ed.banner ? '' : '<div style="font-size:12px;color:#a05252">' + (ed.start && ed.end ? 'End time must be after the start time.' : 'Set the start and end time.') + '</div>' : '<div style="font-size:12px;color:#64748B">' + (ed.banner ? 'Every day is all day, with the same limit.' : 'Same time and limit for every day.') + ' Each day is one event linked to this task.</div>') +
         (plan.length ? '<div class="ed-plan' + (warn ? ' warn' : '') + '"><b>When you save:</b>' + plan.join('') + '</div>' : '') +
         '<div style="display:flex;gap:8px"><button type="button" class="btn-ghost" id="ed-done">Done</button>' +
           (daysChanged(ed) ? '<button type="button" class="f-clear" id="ed-reset">Undo day changes</button>' : '') + '</div>' +
@@ -626,7 +636,8 @@ function renderDetails() {
   const glanceIsLink = F.glance && F.glance.type === 'multipleRecordLinks';
   const startGlance = glanceIsLink ? ((t.glanceIds && t.glanceIds[0]) || '') : (t.glance || '');
   const ed = m.ed, nowDays = [...ed.dates];
-  const daysOk = !daysChanged(ed) || !nowDays.length || ((ed.banner || (ed.start && ed.end && ed.end > ed.start)) && /^\d*$/.test(ed.limit));
+  const daysOkNow = () => !daysChanged(ed) || ![...ed.dates].length || ((ed.banner ? !!ed.bname.trim() : (ed.start && ed.end && ed.end > ed.start)) && /^\d*$/.test(ed.limit));
+  const daysOk = daysOkNow();
   const changed = (m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance || daysChanged(ed)) && daysOk;
   const select = (id, key, value, empty) => {
     const list = opts(key).slice();
@@ -685,10 +696,18 @@ function renderDetails() {
   // Event days
   if ($('#ed-edit')) $('#ed-edit').onclick = () => { ed.editing = true; renderDetails(); };
   if ($('#ed-done')) $('#ed-done').onclick = () => { ed.editing = false; renderDetails(); };
-  if ($('#ed-reset')) $('#ed-reset').onclick = () => { ed.dates = new Set(ed.had); ed.start = ed.start0; ed.end = ed.end0; ed.limit = ed.limit0; ed.calendar = ed.calendar0; renderDetails(); };
+  if ($('#ed-reset')) $('#ed-reset').onclick = () => { ed.dates = new Set(ed.had); ed.start = ed.start0; ed.end = ed.end0; ed.limit = ed.limit0; ed.calendar = ed.calendar0; ed.banner = ed.banner0; ed.bname = ed.bname0; renderDetails(); };
   mount.querySelectorAll('[data-ed-toggle]').forEach(b => b.onclick = () => { const d = b.dataset.edToggle; ed.dates.has(d) ? ed.dates.delete(d) : ed.dates.add(d); renderDetails(); const n = mount.querySelector('[data-ed-toggle="' + d + '"].ed-day'); if (n) n.focus(); });
   if ($('#ed-prev')) $('#ed-prev').onclick = () => { if (--ed.mo < 0) { ed.mo = 11; ed.y--; } renderDetails(); $('#ed-prev') && mount.querySelector('#ed-prev').focus(); };
   if ($('#ed-next')) $('#ed-next').onclick = () => { if (++ed.mo > 11) { ed.mo = 0; ed.y++; } renderDetails(); mount.querySelector('#ed-next').focus(); };
+  // Typing the Banner name updates the state without a redraw (keeps the cursor); the hint and Save refresh on change.
+  if ($('#ed-bname')) { $('#ed-bname').oninput = e => {
+    ed.bname = e.target.value;
+    const nm = ed.bname.trim(), d = [...ed.dates].sort();
+    $('#ed-bhint').innerHTML = !nm ? '<span style="color:#a05252">Type the event name.</span>' :
+      d.length > 1 ? 'In Google: “' + esc(nm) + ', all day on ' + esc(bannerDate(d[0])) + '”, and the same for each day.' : 'Only the name can be changed. “all day on” and the date are added for Google.';
+    syncSave();
+  }; }
   if ($('#ed-banner')) $('#ed-banner').onchange = e => { ed.banner = e.target.checked; renderDetails(); };
   if ($('#ed-start')) $('#ed-start').onchange = e => { ed.start = e.target.value; renderDetails(); };
   if ($('#ed-end')) $('#ed-end').onchange = e => { ed.end = e.target.value; renderDetails(); };
@@ -699,7 +718,7 @@ function renderDetails() {
   mount.querySelector('.backdrop').onclick = e => { if (e.target.classList.contains('backdrop') && !m.busy) closeModal(); };
   // Typing re-checks the Save button without redrawing (keeps the cursor in place).
   function syncSave() {
-    const ch = (m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance || daysChanged(ed)) && daysOk;
+    const ch = (m.notes !== (t.notes || '') || m.prompt !== (t.prompt || '') || m.desc !== (t.desc || '') || m.glance !== startGlance || daysChanged(ed)) && daysOkNow();
     $('#d-save').disabled = !ch || m.busy;
   }
 }
@@ -731,7 +750,7 @@ async function saveDetails() {
     }
     if (daysChanged(ed)) {
       const r = await getJSON(API + '?resource=task-schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskId: m.task.id, dates: [...ed.dates], start: ed.banner ? '' : (ed.start || '10:00'), end: ed.banner ? '' : (ed.end || '11:00'), banner: !!ed.banner,
+        body: JSON.stringify({ taskId: m.task.id, dates: [...ed.dates], start: ed.banner ? '' : (ed.start || '10:00'), end: ed.banner ? '' : (ed.end || '11:00'), banner: !!ed.banner, bannerName: ed.banner ? ed.bname.trim() : '',
           limit: ed.limit === '' ? null : Number(ed.limit), brief: ed.brief || m.desc || '', calendarType: ed.calendar || '' }) });
       notes.push([r.created ? r.created + ' event' + (r.created === 1 ? '' : 's') + ' created' : '', r.updated ? r.updated + ' updated' : '',
         r.deleted ? r.deleted + ' deleted' : '', r.deactivated ? r.deactivated + ' set to Inactive (had sign-ups or staff)' : ''].filter(Boolean).join(', ') || 'Days saved');
